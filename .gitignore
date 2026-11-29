@@ -221,3 +221,12 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# --- Project-specific ---
+# Frontend dependencies and build cache
+node_modules/
+.vite/
+
+# Conversation logs (JSONL) are runtime data, keep only the folder
+data/logs/*
+!data/logs/.gitkeep
