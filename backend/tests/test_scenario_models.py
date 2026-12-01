@@ -5,10 +5,13 @@ from pydantic import ValidationError
 
 from app.scenario.models import (
     HINT_COUNT,
+    CaseFile,
     Character,
     CharacterRole,
+    PersonCard,
     Scenario,
     TimelineEvent,
+    VictimCard,
 )
 
 
@@ -28,11 +31,31 @@ def make_character(character_id: str, role: CharacterRole, **overrides) -> Chara
     return Character(**data)
 
 
+def make_case_file() -> CaseFile:
+    return CaseFile(
+        summary="Gece treninde bir lord ölü bulundu.",
+        victim=VictimCard(
+            name="Lord Hale", age=60, occupation="Bankacı", location="Birinci vagon"
+        ),
+        people=tuple(
+            PersonCard(
+                character_id=character_id,
+                name=character_id.replace("-", " ").title(),
+                occupation="Yolcu",
+                location="Birinci vagon",
+            )
+            for character_id in ("arthur-pell", "mary-doyle", "clara-hale")
+        ),
+        starting_facts=("Lord Hale ölü bulundu.",),
+    )
+
+
 def make_scenario(**overrides) -> Scenario:
     data = {
         "id": "gece-treni",
         "title": "Gece Treninde Cinayet",
         "language": "tr",
+        "case_file": make_case_file(),
         "setting": "Birinci sınıf vagon.",
         "victim": "Lord Hale",
         "true_story": "Katip, Lord Hale'i vagonda öldürdü.",

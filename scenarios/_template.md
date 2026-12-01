@@ -5,6 +5,44 @@
 Kimlik: ornek-senaryo
 Dil: tr
 
+## Vaka Dosyası
+
+### Özet
+
+Oyuncuya gösterilen kısa vaka özeti.
+
+### Kurban Kartı
+
+#### Kurban Adı
+
+Yaş: 50
+Meslek: Kurbanın mesleği.
+Yer: Kurbanın bulunduğu yer.
+
+### Kişiler
+
+#### Birinci Kişi
+
+Kimlik: ornek-tanik
+Meslek: Kişinin mesleği.
+Yer: Kişinin bulunduğu yer.
+
+#### İkinci Kişi
+
+Kimlik: ornek-katil
+Meslek: Kişinin mesleği.
+Yer: Kişinin bulunduğu yer.
+
+#### Üçüncü Kişi
+
+Kimlik: ornek-masum
+Meslek: Kişinin mesleği.
+Yer: Kişinin bulunduğu yer.
+
+### Başlangıç Olguları
+
+- Herkesçe bilinen bir başlangıç olgusu.
+
 ## Olay Özeti
 
 ### Mekân

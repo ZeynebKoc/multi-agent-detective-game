@@ -5,6 +5,54 @@
 Kimlik: gece-postasi
 Dil: tr
 
+## Vaka Dosyası
+
+### Özet
+
+Kasım 1894. Londra'dan Edinburgh'a giden Gece Postası'nda, birinci mevki vagonunda bir saat ustası ölü bulundu. Kompartımanın kapısı kilitliydi. Vagonun üç yolcusu ve vagondan sorumlu kondüktör ifade vermeye hazır. Sorguya başlamadan önce herkesin ifadesini dinlemen gerekecek.
+
+### Kurban Kartı
+
+#### Rufus Callender
+
+Yaş: 61
+Meslek: Saat ustası ve mücevher komisyoncusu
+Yer: Birinci mevki, 5 numaralı kompartıman
+
+### Kişiler
+
+#### Eleanor Vance
+
+Kimlik: eleanor-vance
+Meslek: Hemşire
+Yer: Birinci mevki, 1 numaralı kompartıman
+
+#### Septimus Pell
+
+Kimlik: septimus-pell
+Meslek: Kâğıt tüccarı
+Yer: Birinci mevki, 4 numaralı kompartıman
+
+#### Walter Hobbs
+
+Kimlik: walter-hobbs
+Meslek: Kondüktör
+Yer: Tüm tren
+
+#### Julian Archer
+
+Kimlik: julian-archer
+Meslek: Süvari teğmeni
+Yer: Birinci mevki, 2 numaralı kompartıman
+
+### Başlangıç Olguları
+
+- Rufus Callender, Gece Postası'nın birinci mevki vagonunda, 5 numaralı kompartımanda yolculuk ediyordu.
+- Tren 19:30'da King's Cross'tan kalktı; Peterborough'a 21:10'da, Grantham'a 22:00'de, Doncaster'a 22:50'de vardı ve York'a 23:35'te girdi.
+- Callender, York'a varışta, 23:35'te 5 numaralı kompartımanında ölü bulundu.
+- 5 numaranın kapısı kilitliydi; kapıyı Eleanor Vance yedek anahtarla açtı.
+- Birinci mevki vagonunda Callender'ın dışında yalnızca üç yolcu yolculuk ediyordu (1, 2 ve 4 numara); vagonun sorumlu görevlisi kondüktör Hobbs'tur.
+
 ## Olay Özeti
 
 ### Mekân

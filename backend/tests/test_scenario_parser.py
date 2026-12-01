@@ -12,6 +12,9 @@ from app.scenario.parser import (
     parse_scenario,
 )
 
+# The case file section sits at the end of the fixture on purpose: the parser
+# does not care about section order, and this keeps the first occurrence of
+# names such as "### Arthur Pell" in the character section for the mutations.
 VALID_MD = """\
 # Gece Treninde Cinayet
 
@@ -115,6 +118,44 @@ Lord Hale'in yeğeni.
 - Mary, koridorda bir gölge gördüğünü söylüyor
   ama yüzünü hatırlamıyor.
 - Kasanın kilidi zorlanmamış.
+
+## Vaka Dosyası
+
+### Özet
+
+Gece treninde bir bankacı ölü bulundu. Kompartımanın kapısı kilitliydi.
+
+### Kurban Kartı
+
+#### Lord Edmund Hale
+
+Yaş: 67
+Meslek: Emekli bankacı
+Yer: Birinci sınıf vagon
+
+### Kişiler
+
+#### Mary Doyle
+
+Kimlik: mary-doyle
+Meslek: Vagon görevlisi
+Yer: Koridor
+
+#### Arthur Pell
+
+Kimlik: arthur-pell
+Meslek: Katip
+Yer: Birinci sınıf vagon
+
+#### Clara Hale
+
+Kimlik: clara-hale
+Meslek: Yeğen
+Yer: Birinci sınıf vagon
+
+### Başlangıç Olguları
+
+- Lord Hale tren varışta ölü bulundu.
 """
 
 

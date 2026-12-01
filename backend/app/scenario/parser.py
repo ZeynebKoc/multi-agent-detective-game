@@ -5,6 +5,12 @@ ignores case and diacritics, so ``İpuçları`` and ``ipuclari`` are the same):
 
     # <scenario title>
     ## Meta                      -> "Kimlik: <slug>" and "Dil: <code>" lines
+    ## Vaka Dosyası              -> the player-facing case file: ### Özet,
+                                   ### Kurban Kartı (one "####" card with
+                                   Yaş/Meslek/Yer lines), ### Kişiler (one
+                                   "####" card per character with
+                                   Kimlik/Meslek/Yer lines), ### Başlangıç
+                                   Olguları (bullet list)
     ## Olay Özeti               -> ### Mekân, Kurban, Gerçek Olay Örgüsü,
                                       Zaman Çizelgesi ("- HH:MM | text" items)
     ## Karakterler              -> one "### <name>" per character, each with
@@ -35,17 +41,25 @@ from app.scenario.errors import ScenarioParseError
 from app.scenario.models import (
     LANGUAGE_PATTERN,
     SLUG_PATTERN,
+    CaseFile,
     Character,
     CharacterRole,
+    PersonCard,
     Scenario,
     TimelineEvent,
+    VictimCard,
 )
 
 # Canonical (Turkish) section and key names used in scenario files.
 S_META = "Meta"
+S_CASE = "Vaka Dosyası"
 S_EVENT = "Olay Özeti"
 S_CHARACTERS = "Karakterler"
 S_HINTS = "İpuçları"
+S_SUMMARY = "Özet"
+S_VICTIM_CARD = "Kurban Kartı"
+S_PEOPLE = "Kişiler"
+S_FACTS = "Başlangıç Olguları"
 S_SETTING = "Mekân"
 S_VICTIM = "Kurban"
 S_STORY = "Gerçek Olay Örgüsü"
@@ -58,8 +72,12 @@ S_MISLEADING = "Yanıltıcı İfadeler"
 K_ID = "Kimlik"
 K_LANGUAGE = "Dil"
 K_ROLE = "Rol"
+K_AGE = "Yaş"
+K_OCCUPATION = "Meslek"
+K_PLACE = "Yer"
 
-_TOP_SECTIONS = (S_META, S_EVENT, S_CHARACTERS, S_HINTS)
+_TOP_SECTIONS = (S_META, S_CASE, S_EVENT, S_CHARACTERS, S_HINTS)
+_CASE_SECTIONS = (S_SUMMARY, S_VICTIM_CARD, S_PEOPLE, S_FACTS)
 _EVENT_SECTIONS = (S_SETTING, S_VICTIM, S_STORY, S_TIMELINE)
 _CHARACTER_SECTIONS = (S_PERSONALITY, S_BACKSTORY, S_KNOWN, S_SECRETS, S_MISLEADING)
 
@@ -76,6 +94,7 @@ _FOLD_TABLE = str.maketrans(
 _HEADING_RE = re.compile(r"^(#{1,6})[ \t]+(\S.*?)[ \t]*$")
 _COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 _BULLET_RE = re.compile(r"^[-*+][ \t]+(\S.*)$")
+_AGE_RE = re.compile(r"^\d{1,3}$")
 _TIMELINE_RE = re.compile(r"^(\d{1,2}):(\d{2})[ \t]*\|[ \t]*(\S.*)$")
 
 _ROLES = {
@@ -316,12 +335,14 @@ class _Parser:
 
         characters = self._characters(top[S_CHARACTERS])
         hints = tuple(text for _, text in self._items(top[S_HINTS]))
+        case_file = self._case_file(top[S_CASE])
 
         try:
             return Scenario(
                 id=scenario_id,
                 title=title.title,
                 language=language,
+                case_file=case_file,
                 setting=setting,
                 victim=victim,
                 true_story=true_story,
@@ -330,7 +351,90 @@ class _Parser:
                 hints=hints,
             )
         except ValidationError as exc:
-            raise self.error(_describe(exc)) from exc
+            description = _describe(exc)
+            # Case file / character mismatches point at the case file section;
+            # other cross-part rules (e.g. "exactly one killer") have no line.
+            line = top[S_CASE].line if description.startswith("case file") else None
+            raise self.error(description, line) from exc
+
+    def _case_file(self, section: _Section) -> CaseFile:
+        self._ensure_no_body(section)
+        parts = self._children(section, _CASE_SECTIONS, required=_CASE_SECTIONS)
+        summary = self._text(parts[S_SUMMARY])
+        victim = self._victim_card(parts[S_VICTIM_CARD])
+        people = self._people(parts[S_PEOPLE])
+        facts = tuple(text for _, text in self._items(parts[S_FACTS]))
+        try:
+            return CaseFile(
+                summary=summary, victim=victim, people=people, starting_facts=facts
+            )
+        except ValidationError as exc:
+            raise self.error(f"case file: {_describe(exc)}", section.line) from exc
+
+    def _victim_card(self, section: _Section) -> VictimCard:
+        self._ensure_no_body(section)
+        if len(section.children) != 1:
+            raise self.error(
+                f"section '{section.title}' needs exactly one card "
+                f"('#### <name>'), found {len(section.children)}",
+                section.line,
+            )
+        card = section.children[0]
+        self._ensure_leaf(card)
+        scalars = self._scalars(
+            card, (K_AGE, K_OCCUPATION, K_PLACE), (K_AGE, K_OCCUPATION, K_PLACE)
+        )
+        age_line, age_text = scalars[K_AGE]
+        if not _AGE_RE.fullmatch(age_text):
+            raise self.error(
+                f"invalid age '{age_text}': use a whole number such as '61'", age_line
+            )
+        try:
+            return VictimCard(
+                name=card.title,
+                age=int(age_text),
+                occupation=scalars[K_OCCUPATION][1],
+                location=scalars[K_PLACE][1],
+            )
+        except ValidationError as exc:
+            raise self.error(
+                f"victim card '{card.title}': {_describe(exc)}", card.line
+            ) from exc
+
+    def _people(self, section: _Section) -> tuple[PersonCard, ...]:
+        self._ensure_no_body(section)
+        if not section.children:
+            raise self.error(
+                f"section '{section.title}' needs at least one card", section.line
+            )
+        cards: list[PersonCard] = []
+        seen: set[str] = set()
+        for card in section.children:
+            self._ensure_leaf(card)
+            scalars = self._scalars(
+                card, (K_ID, K_OCCUPATION, K_PLACE), (K_ID, K_OCCUPATION, K_PLACE)
+            )
+            character_id = self._slug(*scalars[K_ID], what="character id")
+            if character_id in seen:
+                raise self.error(
+                    f"duplicate person card for character '{character_id}'",
+                    scalars[K_ID][0],
+                )
+            seen.add(character_id)
+            try:
+                cards.append(
+                    PersonCard(
+                        character_id=character_id,
+                        name=card.title,
+                        occupation=scalars[K_OCCUPATION][1],
+                        location=scalars[K_PLACE][1],
+                    )
+                )
+            except ValidationError as exc:
+                raise self.error(
+                    f"person card '{card.title}': {_describe(exc)}", card.line
+                ) from exc
+        return tuple(cards)
 
     def _timeline(self, section: _Section) -> tuple[TimelineEvent, ...]:
         events = []

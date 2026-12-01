@@ -2,7 +2,8 @@
 
 A scenario is the single source of truth for one game: the hidden plot
 (only the Game Master may see it), the characters with their knowledge and
-secrets, and the pool of hints the player can request.
+secrets, the pool of hints the player can request, and the case file, the only
+part written for the player's eyes.
 
 The models validate structural rules that must hold for every scenario,
 regardless of how it was produced (hand-written Markdown or generated):
@@ -46,6 +47,51 @@ class TimelineEvent(_FrozenModel):
     description: NonEmptyStr
 
 
+class VictimCard(_FrozenModel):
+    """The victim as shown to the player in the case file."""
+
+    name: NonEmptyStr
+    age: int = Field(ge=1, le=120)
+    occupation: NonEmptyStr
+    location: NonEmptyStr
+
+
+class PersonCard(_FrozenModel):
+    """One person as shown to the player in the case file.
+
+    Deliberately has no role: the card must not reveal who the killer or the
+    witness is. ``character_id`` links the card to a character of the scenario.
+    """
+
+    character_id: Slug
+    name: NonEmptyStr
+    occupation: NonEmptyStr
+    location: NonEmptyStr
+
+
+class CaseFile(_FrozenModel):
+    """Everything the player sees before questioning anyone.
+
+    Written by the scenario author and safe to show: it must never repeat a
+    character's secrets, misleading statements, role or the hints. The
+    starting facts are also given to every character agent as common
+    knowledge, so they must be things anybody on the scene could know.
+    """
+
+    summary: NonEmptyStr
+    victim: VictimCard
+    people: tuple[PersonCard, ...] = Field(min_length=1)
+    starting_facts: tuple[NonEmptyStr, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _check_people(self) -> Self:
+        ids = [p.character_id for p in self.people]
+        duplicates = sorted({i for i in ids if ids.count(i) > 1})
+        if duplicates:
+            raise ValueError(f"duplicate person card ids: {', '.join(duplicates)}")
+        return self
+
+
 class Character(_FrozenModel):
     """A character agent's knowledge set.
 
@@ -86,6 +132,7 @@ class Scenario(_FrozenModel):
     id: Slug
     title: NonEmptyStr
     language: str = Field(pattern=LANGUAGE_PATTERN)
+    case_file: CaseFile
     setting: NonEmptyStr
     victim: NonEmptyStr
     true_story: NonEmptyStr
@@ -115,6 +162,18 @@ class Scenario(_FrozenModel):
         if len(self.hints) != HINT_COUNT:
             raise ValueError(
                 f"exactly {HINT_COUNT} hints are required, found {len(self.hints)}"
+            )
+        card_ids = [p.character_id for p in self.case_file.people]
+        unknown = sorted(set(card_ids) - set(ids))
+        if unknown:
+            raise ValueError(
+                "case file: person cards refer to unknown character ids: "
+                + ", ".join(unknown)
+            )
+        missing = [i for i in ids if i not in card_ids]
+        if missing:
+            raise ValueError(
+                "case file: no person card for character ids: " + ", ".join(missing)
             )
         return self
 
