@@ -18,6 +18,9 @@ ignores case and diacritics, so ``İpuçları`` and ``ipuclari`` are the same):
                                    sections Kişilik, Arka Plan, Bilinenler,
                                    Gizlenecekler, Yanıltıcı İfadeler
     ## İpuçları                 -> bullet list of hints
+    ## Konular                  -> optional; one "### <topic>" per topic, each a
+                                   bullet list of keyword roots used by the
+                                   stress engine (server side only)
 
 HTML comments (``<!-- ... -->``) are ignored and may be used for notes.
 Parsing is strict: unknown or duplicate sections are errors, so typos are
@@ -40,6 +43,7 @@ from pydantic import ValidationError
 from app.scenario.errors import ScenarioParseError
 from app.scenario.models import (
     LANGUAGE_PATTERN,
+    MIN_KEYWORD_LENGTH,
     SLUG_PATTERN,
     CaseFile,
     Character,
@@ -47,8 +51,18 @@ from app.scenario.models import (
     PersonCard,
     Scenario,
     TimelineEvent,
+    Topic,
     VictimCard,
 )
+from app.scenario.text import normalize_key, normalize_phrase, phrase_length
+
+__all__ = [
+    "discover_scenario_files",
+    "load_scenario",
+    "load_scenarios",
+    "normalize_key",
+    "parse_scenario",
+]
 
 # Canonical (Turkish) section and key names used in scenario files.
 S_META = "Meta"
@@ -56,6 +70,7 @@ S_CASE = "Vaka Dosyası"
 S_EVENT = "Olay Özeti"
 S_CHARACTERS = "Karakterler"
 S_HINTS = "İpuçları"
+S_TOPICS = "Konular"
 S_SUMMARY = "Özet"
 S_VICTIM_CARD = "Kurban Kartı"
 S_PEOPLE = "Kişiler"
@@ -76,20 +91,11 @@ K_AGE = "Yaş"
 K_OCCUPATION = "Meslek"
 K_PLACE = "Yer"
 
-_TOP_SECTIONS = (S_META, S_CASE, S_EVENT, S_CHARACTERS, S_HINTS)
+_REQUIRED_TOP_SECTIONS = (S_META, S_CASE, S_EVENT, S_CHARACTERS, S_HINTS)
+_TOP_SECTIONS = (*_REQUIRED_TOP_SECTIONS, S_TOPICS)
 _CASE_SECTIONS = (S_SUMMARY, S_VICTIM_CARD, S_PEOPLE, S_FACTS)
 _EVENT_SECTIONS = (S_SETTING, S_VICTIM, S_STORY, S_TIMELINE)
 _CHARACTER_SECTIONS = (S_PERSONALITY, S_BACKSTORY, S_KNOWN, S_SECRETS, S_MISLEADING)
-
-_FOLD_TABLE = str.maketrans(
-    {
-        "İ": "i", "I": "i", "ı": "i",
-        "Ç": "c", "ç": "c", "Ğ": "g", "ğ": "g",
-        "Ö": "o", "ö": "o", "Ş": "s", "ş": "s",
-        "Ü": "u", "ü": "u",
-        "Â": "a", "â": "a", "Î": "i", "î": "i", "Û": "u", "û": "u",
-    }
-)  # fmt: skip
 
 _HEADING_RE = re.compile(r"^(#{1,6})[ \t]+(\S.*?)[ \t]*$")
 _COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
@@ -103,12 +109,6 @@ _ROLES = {
     "masum": CharacterRole.INNOCENT,
     "masum supheli": CharacterRole.INNOCENT,
 }
-
-
-def normalize_key(text: str) -> str:
-    """Case- and diacritic-insensitive key for matching Turkish titles."""
-    folded = unicodedata.normalize("NFC", text).translate(_FOLD_TABLE).lower()
-    return " ".join(folded.split())
 
 
 @dataclass
@@ -311,7 +311,7 @@ class _Parser:
 
     def _build_scenario(self, title: _Section) -> Scenario:
         self._ensure_no_body(title)
-        top = self._children(title, _TOP_SECTIONS, required=_TOP_SECTIONS)
+        top = self._children(title, _TOP_SECTIONS, required=_REQUIRED_TOP_SECTIONS)
 
         meta_section = top[S_META]
         self._ensure_leaf(meta_section)
@@ -336,6 +336,7 @@ class _Parser:
         characters = self._characters(top[S_CHARACTERS])
         hints = tuple(text for _, text in self._items(top[S_HINTS]))
         case_file = self._case_file(top[S_CASE])
+        topics = self._topics(top[S_TOPICS]) if S_TOPICS in top else ()
 
         try:
             return Scenario(
@@ -349,6 +350,7 @@ class _Parser:
                 timeline=timeline,
                 characters=characters,
                 hints=hints,
+                topics=topics,
             )
         except ValidationError as exc:
             description = _describe(exc)
@@ -454,6 +456,54 @@ class _Parser:
                 ) from None
             events.append(TimelineEvent(at=at, description=match.group(3)))
         return tuple(events)
+
+    def _topics(self, section: _Section) -> tuple[Topic, ...]:
+        """Topics with their keyword roots.
+
+        Rules are checked here (not only in the model) so errors carry a line:
+        unique topic names, at least one keyword per topic, keywords of at
+        least MIN_KEYWORD_LENGTH characters, no keyword repeated anywhere in
+        the section. Names and keywords are compared in normalised form.
+        """
+        self._ensure_no_body(section)
+        if not section.children:
+            raise self.error(
+                f"section '{section.title}' needs at least one topic ('### <name>')",
+                section.line,
+            )
+        topics: list[Topic] = []
+        names: set[str] = set()
+        keywords: dict[str, str] = {}  # normalised keyword -> topic name
+        for child in section.children:
+            name_key = normalize_key(child.title)
+            if name_key in names:
+                raise self.error(f"duplicate topic '{child.title}'", child.line)
+            names.add(name_key)
+            items = self._items(child)
+            for number, keyword in items:
+                normalized = normalize_phrase(keyword)
+                if phrase_length(keyword) < MIN_KEYWORD_LENGTH:
+                    raise self.error(
+                        f"keyword '{keyword}' in topic '{child.title}' is too "
+                        f"short (at least {MIN_KEYWORD_LENGTH} characters)",
+                        number,
+                    )
+                if normalized in keywords:
+                    raise self.error(
+                        f"duplicate keyword '{keyword}' (already used in topic "
+                        f"'{keywords[normalized]}')",
+                        number,
+                    )
+                keywords[normalized] = child.title
+            try:
+                topics.append(
+                    Topic(name=child.title, keywords=tuple(k for _, k in items))
+                )
+            except ValidationError as exc:
+                raise self.error(
+                    f"topic '{child.title}': {_describe(exc)}", child.line
+                ) from exc
+        return tuple(topics)
 
     def _characters(self, section: _Section) -> tuple[Character, ...]:
         self._ensure_no_body(section)

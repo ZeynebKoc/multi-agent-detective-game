@@ -21,6 +21,7 @@ def test_template_is_a_valid_scenario():
     assert roles.count(CharacterRole.KILLER) == 1
     assert CharacterRole.WITNESS in roles
     assert CharacterRole.INNOCENT in roles
+    assert scenario.topics
 
 
 def test_template_is_not_discovered_as_a_scenario():

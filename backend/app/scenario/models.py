@@ -21,10 +21,13 @@ from typing import Annotated, Self
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
+from app.scenario.text import normalize_key, normalize_phrase, phrase_length
+
 SLUG_PATTERN = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"
 LANGUAGE_PATTERN = r"^[a-z]{2}$"
 HINT_COUNT = 3
 MIN_CHARACTERS = 3
+MIN_KEYWORD_LENGTH = 3
 
 Slug = Annotated[str, StringConstraints(pattern=SLUG_PATTERN)]
 NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -126,6 +129,33 @@ class Character(_FrozenModel):
         return self
 
 
+class Topic(_FrozenModel):
+    """A subject of questioning, recognised by keyword roots.
+
+    Used by the stress engine to count repeated questions on the same subject.
+    Server side only: keywords are never sent to the client. Keywords are
+    compared in normalised form (case, Turkish diacritics and punctuation
+    ignored).
+    """
+
+    name: NonEmptyStr
+    keywords: tuple[NonEmptyStr, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _check_keywords(self) -> Self:
+        normalized = [normalize_phrase(k) for k in self.keywords]
+        short = [k for k in self.keywords if phrase_length(k) < MIN_KEYWORD_LENGTH]
+        if short:
+            raise ValueError(
+                f"keywords must have at least {MIN_KEYWORD_LENGTH} characters: "
+                + ", ".join(short)
+            )
+        duplicates = sorted({n for n in normalized if normalized.count(n) > 1})
+        if duplicates:
+            raise ValueError(f"duplicate keywords: {', '.join(duplicates)}")
+        return self
+
+
 class Scenario(_FrozenModel):
     """A complete game scenario. Contains secrets: never send it to the client."""
 
@@ -139,6 +169,8 @@ class Scenario(_FrozenModel):
     timeline: tuple[TimelineEvent, ...] = Field(min_length=1)
     characters: tuple[Character, ...]
     hints: tuple[NonEmptyStr, ...]
+    # Optional: without topics every question gets the base stress level.
+    topics: tuple[Topic, ...] = ()
 
     @model_validator(mode="after")
     def _check_consistency(self) -> Self:
@@ -175,7 +207,18 @@ class Scenario(_FrozenModel):
             raise ValueError(
                 "case file: no person card for character ids: " + ", ".join(missing)
             )
+        self._check_topics()
         return self
+
+    def _check_topics(self) -> None:
+        names = [normalize_key(t.name) for t in self.topics]
+        duplicates = sorted({n for n in names if names.count(n) > 1})
+        if duplicates:
+            raise ValueError(f"duplicate topic names: {', '.join(duplicates)}")
+        keywords = [normalize_phrase(k) for t in self.topics for k in t.keywords]
+        duplicates = sorted({k for k in keywords if keywords.count(k) > 1})
+        if duplicates:
+            raise ValueError(f"duplicate keywords across topics: {', '.join(duplicates)}")
 
     @property
     def culprit(self) -> Character:

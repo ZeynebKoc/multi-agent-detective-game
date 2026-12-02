@@ -215,3 +215,57 @@ Süvari alayında teğmendir ve Edinburgh Kalesi'ndeki garnizona atanmıştır. 
 - Callender'ın çantasında kalan saatlerden birinin kapağının içinde demiryolu şirketinin kayıp eşya envanter numarası kazılıdır.
 - Callender'ın seyahat saati 22:30 vuruşunu yapmış ve çalışmaya devam etmiştir; yan kompartımandaki yolcu o vuruşun çevresinde duyduklarını henüz tam anlatmamıştır.
 - Callender'ın ceketinin iç cebindeki cep defterinin son sayfasında şu not yazılıdır: Hobbs, kayıp eşya envanteri, beş parça; Edinburgh'da müfettişe bildirilecek.
+
+## Konular
+
+### Anahtarlar ve kilit
+
+- anahtar
+- kilit
+- kapı
+
+### 22:30 ile 22:50 arası
+
+- 22:30
+- 22:50
+- Doncaster
+- vuruş
+- posta vagon
+
+### Peterborough tartışması
+
+- Peterborough
+- tartış
+- kavga
+- münakaşa
+
+### Kayıp eşya
+
+- kayıp
+- eşya
+- envanter
+- çanta
+- mücevher
+
+### Borç
+
+- borç
+- ödünç
+- para
+
+### Referans
+
+- referans
+- mektup
+- hastane
+- tavsiye
+
+### Sesler ve adımlar
+
+- sesi
+- sesler
+- duyd
+- işit
+- gürültü
+- yürü
+- adımlar

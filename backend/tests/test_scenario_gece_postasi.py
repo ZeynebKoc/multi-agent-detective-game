@@ -19,6 +19,7 @@ from app.scenario.parser import (
     load_scenario,
     load_scenarios,
 )
+from app.scenario.text import normalize_phrase
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCENARIOS_DIR = REPO_ROOT / "scenarios"
@@ -44,7 +45,21 @@ SECRET_MARKERS_BY_OWNER = {
     "eleanor-vance": ("sahte", "ilaç hatası", "kızlık"),
 }
 
-PLACEHOLDER_TOKENS = ("<!--", "todo", "buraya", "örnek", "yer tutucu", "lorem")
+EXPECTED_TOPICS = (
+    "Anahtarlar ve kilit",
+    "22:30 ile 22:50 arası",
+    "Peterborough tartışması",
+    "Kayıp eşya",
+    "Borç",
+    "Referans",
+    "Sesler ve adımlar",
+)
+
+# Roots that match too many unrelated words under word-prefix matching
+# ("ses" -> "sessiz", "adım" -> "adımı" = "my name", "alacak" -> future tense).
+TRAP_KEYWORDS = ("ses", "adim", "saat", "duy", "alacak")
+
+PLACEHOLDER_TOKENS =("<!--", "todo", "buraya", "örnek", "yer tutucu", "lorem")
 
 HEADING = re.compile(r"^(#{1,4})\s+(.+?)\s*$")
 ROLE_LINE = re.compile(r"^Rol:\s*(.+?)\s*$")
@@ -84,6 +99,10 @@ def _outline(text: str):
                 top.append((2, title))
             elif level == 3 and section == "Karakterler":
                 blocks.append({"role": None, "sections": []})
+            elif level == 3 and section == "Konular":
+                # Topic names and counts are scenario-specific; only the
+                # presence and position of the section are compared.
+                continue
             elif level == 3:
                 top.append((3, title))
             elif level == 4 and blocks:
@@ -224,6 +243,27 @@ def test_structure_matches_template_exactly():
 
     for block in scenario_blocks:
         assert block["sections"] == sections_by_role[block["role"]], block["role"]
+
+
+def test_topics_are_defined(scenario):
+    assert tuple(t.name for t in scenario.topics) == EXPECTED_TOPICS
+    assert all(topic.keywords for topic in scenario.topics)
+
+
+def test_topic_keywords_do_not_leak_secrets_or_killer_details(scenario):
+    markers = list(KILLER_ONLY_MARKERS)
+    markers += [m for owned in SECRET_MARKERS_BY_OWNER.values() for m in owned]
+    markers += ["müfettiş"]
+    for topic in scenario.topics:
+        for keyword in topic.keywords:
+            for marker in markers:
+                assert marker not in keyword.lower(), (topic.name, keyword)
+
+
+def test_topic_keywords_avoid_obvious_prefix_traps(scenario):
+    keywords = {normalize_phrase(k) for t in scenario.topics for k in t.keywords}
+    for trap in TRAP_KEYWORDS:
+        assert trap not in keywords, trap
 
 
 def test_vance_describes_the_wound_she_saw_at_york(characters):

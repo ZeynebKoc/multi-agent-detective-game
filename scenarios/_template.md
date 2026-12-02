@@ -133,3 +133,14 @@ Karakterin geçmişi ve kurbanla ilişkisi.
 - Birinci ipucu (en az açık olanı).
 - İkinci ipucu.
 - Üçüncü ipucu (en açık olanı).
+
+## Konular
+
+### Birinci Konu
+
+- birinci
+- kök
+
+### İkinci Konu
+
+- ikinci
