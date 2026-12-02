@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173"
     scenarios_dir: Path = REPO_ROOT / "scenarios"
     log_dir: Path = REPO_ROOT / "data" / "logs"
+    game_time_limit_seconds: int = Field(default=600, gt=0)
+    wrong_accusation_penalty_seconds: int = Field(default=120, ge=0)
+    max_wrong_accusations: int = Field(default=2, ge=1)
 
     @property
     def cors_origin_list(self) -> list[str]:

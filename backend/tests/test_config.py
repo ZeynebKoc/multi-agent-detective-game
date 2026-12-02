@@ -1,4 +1,44 @@
+import pytest
+from pydantic import ValidationError
+
 from app.config import Settings
+
+GAME_ENV = (
+    "GAME_TIME_LIMIT_SECONDS",
+    "WRONG_ACCUSATION_PENALTY_SECONDS",
+    "MAX_WRONG_ACCUSATIONS",
+)
+
+
+def test_game_rule_defaults(monkeypatch):
+    for name in GAME_ENV:
+        monkeypatch.delenv(name, raising=False)
+    s = Settings(_env_file=None)
+    assert s.game_time_limit_seconds == 600
+    assert s.wrong_accusation_penalty_seconds == 120
+    assert s.max_wrong_accusations == 2
+
+
+def test_game_rules_from_env(monkeypatch):
+    monkeypatch.setenv("GAME_TIME_LIMIT_SECONDS", "300")
+    monkeypatch.setenv("WRONG_ACCUSATION_PENALTY_SECONDS", "0")
+    monkeypatch.setenv("MAX_WRONG_ACCUSATIONS", "1")
+    s = Settings(_env_file=None)
+    assert (s.game_time_limit_seconds, s.wrong_accusation_penalty_seconds) == (300, 0)
+    assert s.max_wrong_accusations == 1
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("game_time_limit_seconds", 0),
+        ("wrong_accusation_penalty_seconds", -1),
+        ("max_wrong_accusations", 0),
+    ],
+)
+def test_invalid_game_rules_rejected(field, value):
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, **{field: value})
 
 
 def test_defaults_are_safe(monkeypatch):
