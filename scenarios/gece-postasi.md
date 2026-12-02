@@ -222,6 +222,7 @@ Süvari alayında teğmendir ve Edinburgh Kalesi'ndeki garnizona atanmıştır. 
 
 - anahtar
 - kilit
+- kilid
 - kapı
 
 ### 22:30 ile 22:50 arası
@@ -242,6 +243,7 @@ Süvari alayında teğmendir ve Edinburgh Kalesi'ndeki garnizona atanmıştır. 
 ### Kayıp eşya
 
 - kayıp
+- kayb
 - eşya
 - envanter
 - çanta
@@ -257,6 +259,7 @@ Süvari alayında teğmendir ve Edinburgh Kalesi'ndeki garnizona atanmıştır. 
 
 - referans
 - mektup
+- mektub
 - hastane
 - tavsiye
 

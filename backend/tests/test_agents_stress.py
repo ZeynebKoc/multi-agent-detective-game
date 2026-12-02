@@ -86,6 +86,26 @@ def test_gece_postasi_topics_match_typical_questions():
     )
 
 
+@pytest.mark.parametrize(
+    ("question", "topic"),
+    [
+        ("Kapının kilidi sağlam mıydı?", "Anahtarlar ve kilit"),
+        ("Saatlerin kaybı ne zaman fark edildi?", "Kayıp eşya"),
+        ("Referans mektubunuzu kim yazdı?", "Referans"),
+        ("Borcunuzu ödediniz mi?", "Borç"),  # ç -> c is folded, no extra stem
+        ("Ödüncü geri verdiniz mi?", "Borç"),
+    ],
+)
+def test_gece_postasi_topics_match_softened_forms(question, topic):
+    assert topic in match_topics(load_scenario(SCENARIO_PATH).topics, question)
+
+
+def test_softened_stem_false_positive_is_known():
+    # "kayb" also catches kaybetmek/kaybolmak; accepted, see DURUM.md.
+    topics = load_scenario(SCENARIO_PATH).topics
+    assert match_topics(topics, "Onu gözden kaybettiniz mi?") == ("Kayıp eşya",)
+
+
 # ---- levels -----------------------------------------------------------------
 
 
