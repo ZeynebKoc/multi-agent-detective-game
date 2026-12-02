@@ -17,7 +17,12 @@ class CharacterAgent:
     Isolation: the agent holds only its ``AgentPackage``, the LLM client and a
     private message history. It never sees other agents' histories, the
     scenario or the files on disk, and the ``LLMClient`` interface offers no
-    tools. History is kept in memory only (persistence is Step 6).
+    tools.
+
+    History is kept in memory for the whole session and sent in full on every
+    call. There is deliberately no history window or trimming: the character
+    must see everything it has said to stay consistent (above all the killer
+    with its lies). Exchanges are also written to the JSONL log by the session.
     """
 
     def __init__(
