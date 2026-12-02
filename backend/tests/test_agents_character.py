@@ -106,6 +106,20 @@ def test_stress_level_is_accepted_and_validated(scenario):
     assert len(agent.history) == 2
 
 
+def test_agent_exposes_its_role(scenario):
+    for character in scenario.characters:
+        agent = make_agent(scenario, character.id, FakeLLMClient())
+        assert agent.role is character.role
+
+
+def test_stress_level_reaches_the_system_prompt(scenario):
+    llm = FakeLLMClient()
+    agent = make_agent(scenario, "eleanor-vance", llm)
+    agent.ask("Soru?", stress_level=3)
+    package = AgentPackage.from_scenario(scenario, "eleanor-vance")
+    assert llm.calls[0].system == build_character_prompt(package, stress_level=3)
+
+
 def test_empty_question_is_rejected_without_a_call(scenario):
     llm = FakeLLMClient()
     agent = make_agent(scenario, "julian-archer", llm)

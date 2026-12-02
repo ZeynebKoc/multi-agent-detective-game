@@ -5,6 +5,7 @@ from __future__ import annotations
 from app.agents.package import AgentPackage
 from app.agents.prompts import build_character_prompt
 from app.llm.base import LLMClient, Message
+from app.scenario.models import CharacterRole
 
 DEFAULT_MAX_TOKENS = 400
 DEFAULT_TEMPERATURE = 0.7
@@ -36,6 +37,10 @@ class CharacterAgent:
     @property
     def character_id(self) -> str:
         return self._package.character_id
+
+    @property
+    def role(self) -> CharacterRole:
+        return self._package.role
 
     @property
     def history(self) -> tuple[Message, ...]:

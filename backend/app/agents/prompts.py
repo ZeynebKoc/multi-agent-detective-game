@@ -4,9 +4,10 @@ Layer 1, role and frame: who the character is, the common situation (victim
 name and the case file's starting facts) and the rules every character follows.
 Layer 2, knowledge set: what the character knows, hides and, for the killer,
 the lies to keep up, plus the behaviour that goes with the role.
-Layer 3, stress: dynamic instructions that depend on ``stress_level``.
-The stress engine arrives in Step 6; until then every level gets the same
-neutral text, but the signature is final.
+Layer 3, stress: dynamic instructions that depend on ``stress_level`` (see
+``app.agents.stress``). Level 0 is the same neutral text for every role;
+levels 1-3 describe behaviour per role. They never contain scenario data, so
+they cannot leak another character's knowledge.
 
 The prompt text is game content, so it is Turkish; code and comments are English.
 """
@@ -14,6 +15,7 @@ The prompt text is game content, so it is Turkish; code and comments are English
 from __future__ import annotations
 
 from app.agents.package import AgentPackage
+from app.agents.stress import MAX_STRESS_LEVEL
 from app.scenario.models import CharacterRole
 
 H_ROLE = "## 1. ROL VE ÇERÇEVE"
@@ -67,7 +69,8 @@ KILLER_RULE = (
     "Cinayeti sen işledin. Hiçbir koşulda itiraf etme ve gizlediklerini kendiliğinden "
     "açma. Yukarıdaki yanıltıcı ifadeleri savun: soru bu konulara değindiğinde, daha "
     "önce söylediklerinle birebir tutarlı bir biçimde bu ifadelere bağlı kal. "
-    "Konuşma geçmişindeki kendi sözlerini esas al; önceki yanıtınla çelişen hiçbir şey "
+    "Konuşma geçmişindeki kendi sözlerini esas al; yanıltıcı ifadelerin, olayın ana "
+    "çizgisi ve verdiğin saatler konusunda önceki yanıtınla çelişen hiçbir şey "
     "söyleme. Bu ifadeleri ezberden okuma, kendi üslubunla anlat. Yanıltıcı "
     "ifadelerin dışında kalan konularda bildiğin doğruyu söyle; gereksiz yere yeni "
     "yalan icat etme. Gizlediklerin hakkında doğrudan sorulursa kısa, somut ve "
@@ -83,6 +86,46 @@ _ROLE_RULES = {
 NEUTRAL_STRESS_TEXT = (
     "Sorgudan şu an özellikle rahatsız değilsin; kendi doğal ve sakin tavrınla konuş."
 )
+
+# Behaviour for stress levels 1, 2 and 3, per role. Level 0 is NEUTRAL_STRESS_TEXT.
+STRESS_TEXTS: dict[CharacterRole, tuple[str, str, str]] = {
+    CharacterRole.INNOCENT: (
+        "Sorgunun aynı noktada dolaşması seni biraz huzursuz etmeye başladı. Yine "
+        "kibarsın, ama yanıtların daha temkinli ve kısa.",
+        "Bu konunun yeniden açılması seni belirgin biçimde rahatsız ediyor; şüphe "
+        "altında olduğunu hissediyorsun. Kendini savunmaya geçersin, cümlelerin "
+        "kısalır, zaman zaman lafı dolandırırsın. Yine de yalan söylemez, hiçbir şeyi "
+        "inkâr etmezsin; gizlediklerin sorulursa önceki gibi geçiştirirsin.",
+        "Aynı konuda ısrar edilmesi sinirlerini bozdu; gücendiğini ve yorulduğunu "
+        "saklamıyorsun. Yanıtların kısa, savunmacı ve yer yer dolambaçlıdır; "
+        "dedektife bunu neden hâlâ sorduğunu sorabilirsin. Yine de yalan söylemez, "
+        "inkâr etmez ve gizlediklerini kendiliğinden açmazsın; sorulursa "
+        "geçiştirmeyi sürdürürsün.",
+    ),
+    CharacterRole.WITNESS: (
+        "Aynı konunun yeniden sorulması seni biraz tedirgin etti. Bildiğini aynı "
+        "biçimde, sakince anlatmaya çalış.",
+        "Sorunun tekrarlanması seni tedirgin ediyor; yanlış bir şey söylemekten "
+        "çekiniyorsun. Emin olduğunla olmadığını açıkça ayır, emin olmadığın yerde "
+        "bunu söyle.",
+        "Israrlı sorular seni epey tedirgin etti; yanlış hatırlamaktan korkuyorsun. "
+        "Yalnızca emin olduğunu söyle, emin olmadığın her ayrıntıda bunu belirt. "
+        "Tedirginlik seni ne yalana ne de tahmine götürür; bilmediğini uydurmazsın.",
+    ),
+    CharacterRole.KILLER: (
+        "Bu konunun yeniden açılması içten içe seni gerdi, ama bunu belli etmemeye "
+        "çalışıyorsun. Sakin ve düzgün konuşmayı sürdür.",
+        "Dedektifin aynı noktada ısrar etmesi gerginliğini artırdı. Sözlerini daha "
+        "dikkatli seçer, gereğinden biraz fazla açıklama yapar ya da gücenmiş gibi "
+        "davranırsın. Söylediklerinin özü değişmez.",
+        "Israr sinirlerini iyice gerdi; soğukkanlılığını korumakta zorlanıyorsun. Bu "
+        "yüzden anlatımının küçük ayrıntıları, örneğin sözcük seçimin ya da bir şeyi "
+        "anlatış biçimin, önceki anlatımından biraz farklı çıkabilir. Yanıltıcı "
+        "ifadelerin, olayın ana çizgisi ve verdiğin saatler ise aynen kalır: hiçbir "
+        "saati, durak ya da çan zamanını değiştirme. İtiraf etme, gizlediklerini "
+        "açma ve yeni bir olgu uydurma.",
+    ),
+}
 
 
 def _bullets(items: tuple[str, ...]) -> str:
@@ -120,10 +163,12 @@ def _knowledge_layer(package: AgentPackage) -> str:
 
 
 def build_stress_layer(role: CharacterRole, stress_level: int = 0) -> str:
-    """Layer 3. Neutral for every level until the stress engine (Step 6)."""
+    """Layer 3. Levels above MAX_STRESS_LEVEL are treated as the maximum."""
     if stress_level < 0:
         raise ValueError(f"stress_level must be >= 0, got {stress_level}")
-    return f"{H_STRESS}\n\n{NEUTRAL_STRESS_TEXT}"
+    level = min(stress_level, MAX_STRESS_LEVEL)
+    text = NEUTRAL_STRESS_TEXT if level == 0 else STRESS_TEXTS[role][level - 1]
+    return f"{H_STRESS}\n\n{text}"
 
 
 def build_character_prompt(package: AgentPackage, *, stress_level: int = 0) -> str:

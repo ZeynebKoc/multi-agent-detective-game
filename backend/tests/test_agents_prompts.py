@@ -17,10 +17,12 @@ from app.agents.prompts import (
     NEUTRAL_STRESS_TEXT,
     SECTION_LIES,
     SECTION_SECRETS,
+    STRESS_TEXTS,
     WITNESS_RULE,
     build_character_prompt,
     build_stress_layer,
 )
+from app.agents.stress import MAX_STRESS_LEVEL
 from app.scenario.models import CharacterRole, Scenario
 from app.scenario.parser import load_scenario
 
@@ -177,13 +179,95 @@ def test_prompt_is_deterministic(scenario):
     assert build_character_prompt(package) == build_character_prompt(package)
 
 
-def test_stress_level_is_neutral_for_now(scenario):
+def test_stress_level_zero_is_neutral_for_every_role(scenario):
+    for role in CharacterRole:
+        assert build_stress_layer(role, 0) == f"{H_STRESS}\n\n{NEUTRAL_STRESS_TEXT}"
     package = AgentPackage.from_scenario(scenario, "walter-hobbs")
-    baseline = build_character_prompt(package)
-    for level in (0, 1, 5):
-        assert build_character_prompt(package, stress_level=level) == baseline
-    assert NEUTRAL_STRESS_TEXT in baseline
-    assert build_stress_layer(CharacterRole.KILLER, 3).startswith(H_STRESS)
+    assert NEUTRAL_STRESS_TEXT in build_character_prompt(package)
+
+
+def test_stress_layer_changes_with_level_and_role():
+    layers = {
+        (role, level): build_stress_layer(role, level)
+        for role in CharacterRole
+        for level in range(MAX_STRESS_LEVEL + 1)
+    }
+    for (role, level), layer in layers.items():
+        assert layer.startswith(H_STRESS)
+        if level:
+            assert STRESS_TEXTS[role][level - 1] in layer
+            assert NEUTRAL_STRESS_TEXT not in layer
+    nonzero = [layer for (_, level), layer in layers.items() if level]
+    assert len(set(nonzero)) == len(nonzero)
+
+
+def test_stress_level_above_maximum_is_capped():
+    for role in CharacterRole:
+        top = build_stress_layer(role, MAX_STRESS_LEVEL)
+        assert build_stress_layer(role, MAX_STRESS_LEVEL + 5) == top
+
+
+def test_only_the_stress_layer_depends_on_the_level(scenario):
+    for character in scenario.characters:
+        package = AgentPackage.from_scenario(scenario, character.id)
+        base = build_character_prompt(package)
+        prefix = base[: base.index(H_STRESS)]
+        for level in range(1, MAX_STRESS_LEVEL + 1):
+            prompt = build_character_prompt(package, stress_level=level)
+            assert prompt == prefix + build_stress_layer(character.role, level)
+
+
+def test_stress_prompts_keep_other_characters_knowledge_out(scenario):
+    for level in range(MAX_STRESS_LEVEL + 1):
+        for character in scenario.characters:
+            package = AgentPackage.from_scenario(scenario, character.id)
+            prompt = build_character_prompt(package, stress_level=level)
+            for other in scenario.characters:
+                if other.id == character.id:
+                    continue
+                for text in own_texts(other)[1:]:
+                    assert text not in prompt, (level, character.id, other.id)
+
+
+def test_stress_texts_contain_no_scenario_data(scenario):
+    names = [c.name for c in scenario.characters] + [scenario.case_file.victim.name]
+    for texts in STRESS_TEXTS.values():
+        for text in texts:
+            for name in names:
+                for part in name.split():
+                    assert part not in text, (part, text)
+            assert not any(ch.isdigit() for ch in text), text
+
+
+def test_innocent_stress_keeps_honesty_and_secrets():
+    for text in STRESS_TEXTS[CharacterRole.INNOCENT][1:]:
+        assert "yalan söylemez" in text
+        assert "inkâr" in text
+        assert "geçiştir" in text
+    assert "kendiliğinden açmazsın" in STRESS_TEXTS[CharacterRole.INNOCENT][2]
+
+
+def test_witness_stress_forbids_lies_and_guesses():
+    top = STRESS_TEXTS[CharacterRole.WITNESS][2]
+    assert "emin olmadığın" in top
+    assert "yalana" in top and "tahmine" in top
+
+
+def test_killer_stress_allows_only_wording_slips_and_keeps_anchors():
+    top = STRESS_TEXTS[CharacterRole.KILLER][2]
+    assert "sözcük seçimin" in top
+    assert "verdiğin saatler ise aynen kalır" in top
+    assert "İtiraf etme" in top and "yeni bir olgu uydurma" in top
+    for text in STRESS_TEXTS[CharacterRole.KILLER]:
+        assert "dakika" not in text
+
+
+def test_killer_rule_scopes_consistency_to_lies_story_and_times():
+    assert (
+        "yanıltıcı ifadelerin, olayın ana çizgisi ve verdiğin saatler konusunda "
+        "önceki yanıtınla çelişen hiçbir şey söyleme" in KILLER_RULE
+    )
+    assert "Hiçbir koşulda itiraf etme" in KILLER_RULE
 
 
 def test_negative_stress_level_rejected(scenario):
