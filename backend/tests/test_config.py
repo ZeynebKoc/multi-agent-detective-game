@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from app.config import Settings
+from app.config import ConfigError, Settings
 
 GAME_ENV = (
     "GAME_TIME_LIMIT_SECONDS",
@@ -57,6 +57,36 @@ def test_env_override_and_origin_parsing(monkeypatch):
     s = Settings(_env_file=None)
     assert s.cors_origin_list == ["http://a.test", "http://b.test"]
     assert s.debug_mode is True
+
+
+def test_llm_call_defaults(monkeypatch):
+    for name in ("LLM_TIMEOUT_SECONDS", "LLM_MAX_RETRIES"):
+        monkeypatch.delenv(name, raising=False)
+    s = Settings(_env_file=None)
+    assert (s.llm_timeout_seconds, s.llm_max_retries) == (30, 1)
+
+
+@pytest.mark.parametrize(
+    "field, value", [("llm_timeout_seconds", 0), ("llm_max_retries", -1)]
+)
+def test_invalid_llm_call_settings_rejected(field, value):
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, **{field: value})
+
+
+@pytest.mark.parametrize("key", [None, "", "   "])
+def test_anthropic_provider_requires_key(monkeypatch, key):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    kwargs = {} if key is None else {"anthropic_api_key": key}
+    with pytest.raises(ConfigError) as info:
+        Settings(_env_file=None, llm_provider="anthropic", **kwargs)
+    assert str(info.value) == "LLM_PROVIDER=anthropic requires ANTHROPIC_API_KEY to be set"
+
+
+def test_anthropic_provider_with_key_loads(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-secret-value")
+    s = Settings(_env_file=None, llm_provider="anthropic")
+    assert "sk-secret-value" not in repr(s)
 
 
 def test_api_key_is_not_printed(monkeypatch):

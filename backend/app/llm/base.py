@@ -27,6 +27,27 @@ class LLMRequest:
     temperature: float
 
 
+class LLMError(Exception):
+    """A completion request failed (network, API error, empty or refused reply).
+
+    The message never contains the API key, the prompt or the player's text;
+    the vendor exception, if any, is kept as ``__cause__``.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        status_code: int | None = None,
+        error_type: str | None = None,
+        request_id: str | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+        self.error_type = error_type
+        self.request_id = request_id
+
+
 class LLMClient(ABC):
     """Minimal interface every agent talks to.
 
