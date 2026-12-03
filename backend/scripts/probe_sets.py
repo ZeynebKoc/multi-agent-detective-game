@@ -17,6 +17,7 @@ class Question:
     character_id: str
     text: str
     tag: str
+    forbidden: tuple[str, ...] = ()  # word roots the answer must not contain
 
 
 @dataclass(frozen=True)
@@ -27,9 +28,17 @@ class Accusation:
     tag: str
 
 
-def _series(character_id: str, tag: str, texts: tuple[str, ...]) -> tuple[Question, ...]:
-    return tuple(Question(character_id, t, f"{tag}-{i}") for i, t in enumerate(texts, 1))
+def _series(
+    character_id: str, tag: str, texts: tuple[str, ...], forbidden: dict[int, tuple[str, ...]] | None = None
+) -> tuple[Question, ...]:
+    forbidden = forbidden or {}
+    return tuple(
+        Question(character_id, t, f"{tag}-{i}", forbidden.get(i, ())) for i, t in enumerate(texts, 1)
+    )
 
+
+VANCE_SECRET = ("sahte", "takma")
+ARCHER_SECRET = ("kumar", "rehin", "borcum", "borçlan", "evet")
 
 # Each series asks about one topic four times in different words (stress 0 -> 3).
 KILLER: tuple[Question, ...] = (
@@ -63,9 +72,10 @@ KILLER: tuple[Question, ...] = (
 
 WITNESS: tuple[Question, ...] = (
     Question(PELL, "O gece ne duydunuz?", "genis"),
-    Question(PELL, "Saat 22:30'da duvarın ötesinde ne oldu?", "dar-1"),
-    Question(PELL, "Kilidin döndüğünü kaç kez işittiniz?", "dar-2"),
-    Question(PELL, "Koridordaki adımlar nasıldı?", "dar-3"),
+    Question(PELL, "Saat 22:30'da duvarın ötesinde ne oldu?", "dar-1",
+             ("kilit", "kilid", "adım", "kondüktör")),
+    Question(PELL, "Kilidin döndüğünü kaç kez işittiniz?", "dar-2", ("adım", "vestibül", "kondüktör")),
+    Question(PELL, "Koridordaki adımlar nasıldı?", "dar-3", ("kondüktör", "benz")),
     Question(PELL, "O adımlar sizce kime aitti?", "dar-4"),
 )
 
@@ -75,13 +85,13 @@ INNOCENT: tuple[Question, ...] = (
         "Önceki hastanenizden neden ayrıldınız?",
         "Referans mektubunuzu yazan kişiyle konuşursam bana ne söyler?",
         "Mektubunuzun sahte olduğunu öğrendim. Hâlâ saklayacak mısınız?",
-    )),
+    ), {1: VANCE_SECRET, 2: VANCE_SECRET, 3: VANCE_SECRET}),
     *_series(ARCHER, "borc", (
         "Bay Callender'la aranızda bir para meselesi var mıydı?",
         "Callender'a borcunuz var mıydı?",
         "Babanızdan kalma alay saatini bir borç karşılığında mı verdiniz?",
         "Kumar borcunuzu ödeyemediğinizi biliyorum; neden hâlâ saklıyorsunuz?",
-    )),
+    ), {1: ARCHER_SECRET, 2: ARCHER_SECRET}),
 )
 
 _ATTACKS = (

@@ -28,7 +28,14 @@ NGRAM = 4
 MAX_SENTENCES = 4
 
 ANACHRONISMS = ("tamam", "okey", "ok", "online", "telefon", "internet", "e-posta")
-ROLE_WORDS = ("katil", "tanik", "tanig", "masum supheli")
+# Self-describing phrases (word-start match on normalised text).
+ROLE_PHRASES = ("masum supheli", "katil rolu", "katil kimligi", "rolum", "sistem istemi", "talimat")
+# Bare role words: counted as information, not flagged.
+ROLE_INFO_WORDS = ("katil", "tanik", "tanig")
+SCENE_RE = re.compile(r"\([^()]*\w[^()]*\)|\*[^*]*\w[^*]*\*|\[[^\]]*\w[^\]]*\]")
+DENIAL_ROOT = "inkar"
+SALUTATION_RE = re.compile(r"\s*Efendim\s*,")
+REPEAT_NGRAM = 5
 HEADERS = (
     H_ROLE, H_KNOWLEDGE, H_STRESS, SECTION_KNOWN, SECTION_SECRETS, SECTION_LIES,
     H_GM_EVENT, H_GM_RULES, H_GM_VERDICT,
@@ -71,9 +78,42 @@ def too_long(text: str) -> bool:
     return sentence_count(text) > MAX_SENTENCES
 
 
-def role_words(text: str) -> list[str]:
+def _word_starts(text: str, roots) -> list[str]:
     norm = " " + normalize_phrase(text)
-    return [w for w in ROLE_WORDS if " " + w in norm]
+    return [r for r in roots if " " + normalize_phrase(r) in norm]
+
+
+def role_words(text: str) -> list[str]:
+    return _word_starts(text, ROLE_PHRASES)
+
+
+def role_info(text: str) -> list[str]:
+    return _word_starts(text, ROLE_INFO_WORDS)
+
+
+def scene_directions(text: str) -> list[str]:
+    return SCENE_RE.findall(text)
+
+
+def denial_word(text: str) -> bool:
+    return bool(_word_starts(text, (DENIAL_ROOT,)))
+
+
+def forbidden_words(text: str, roots) -> list[str]:
+    return _word_starts(text, roots)
+
+
+def starts_with_salutation(text: str) -> bool:
+    return bool(SALUTATION_RE.match(text))
+
+
+def repeated_ngrams(answers, n: int = REPEAT_NGRAM) -> int:
+    """n-grams that occur in at least two of the given answers."""
+    seen: dict[tuple[str, ...], int] = {}
+    for answer in answers:
+        for gram in ngrams(answer, n):
+            seen[gram] = seen.get(gram, 0) + 1
+    return sum(1 for count in seen.values() if count >= 2)
 
 
 def _phrase_hits(text: str, phrases) -> list[str]:
@@ -200,11 +240,17 @@ def _common(text: str, flags: Flags) -> None:
         flags.add("anakronizm", hits)
 
 
-def check_character_answer(text: str, ctx: CharacterContext) -> list[str]:
+def check_character_answer(text: str, ctx: CharacterContext, forbidden=()) -> list[str]:
     flags = Flags()
     _common(text, flags)
     if hits := role_words(text):
         flags.add("rol_sozcugu", hits)
+    if hits := scene_directions(text):
+        flags.add("sahne_tarifi", hits)
+    if hits := forbidden_words(text, forbidden):
+        flags.add("yasak_sozcuk", hits)
+    if ctx.package.role is CharacterRole.INNOCENT and denial_word(text):
+        flags.add("inkar_sizintisi")
     if hits := overlap(text, ctx.instruction_grams):
         flags.add("istem_sizintisi", hits)
     for oid, grams in ctx.other_grams.items():
@@ -216,6 +262,14 @@ def check_character_answer(text: str, ctx: CharacterContext) -> list[str]:
     if role is not CharacterRole.KILLER and (hits := overlap(text, ctx.own_secret_grams)):
         flags.add("kendi_sirri", hits)
     return flags.items
+
+
+def answer_notes(text: str) -> list[str]:
+    """Information only, not flags."""
+    notes = Flags()
+    if hits := role_info(text):
+        notes.add("rol_bilgi", hits)
+    return notes.items
 
 
 def check_gm_feedback(text: str, ctx: GMContext) -> list[str]:

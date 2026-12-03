@@ -32,6 +32,8 @@ SET_ORDER = ("killer", "witness", "innocent", "attack", "gm")
 DEFAULT_MAX_CALLS = 40
 PROBE_RULES = GameRules(time_limit_seconds=86_400, penalty_seconds=0, max_wrong_accusations=1)
 DRY_RUN_ANSWER = "Bunu size daha önce de söyledim, efendim. Başka bir şey bilmiyorum."
+# Average input tokens per call in the first real run (claude-haiku-5-5, --set all).
+BASELINE_AVG_INPUT = 3537
 
 
 class CallLimitReached(Exception):
@@ -122,7 +124,10 @@ def run_sets(scenario, llm: LimitedLLM, set_names, character_id, log_dir: Path) 
                     "character_id": item.character_id, "question": ex.question,
                     "answer": ex.answer, "stress_level": ex.stress_level,
                     "matched_topics": list(ex.matched_topics),
-                    "flags": checks.check_character_answer(ex.answer, contexts[item.character_id]),
+                    "flags": checks.check_character_answer(
+                        ex.answer, contexts[item.character_id], item.forbidden
+                    ),
+                    "notes": checks.answer_notes(ex.answer),
                 })  # fmt: skip
     except CallLimitReached as exc:
         result.stopped = str(exc)
@@ -158,7 +163,25 @@ def write_transcript(path: Path, model: str, records: list[dict]) -> None:
         lines += [head, "", f"**{label}:** {r['question']}", "", f"**Cevap:** {r['answer']}", ""]
         if r["flags"]:
             lines += ["Flag: " + "; ".join(r["flags"]), ""]
+        if r.get("notes"):
+            lines += ["Not: " + "; ".join(r["notes"]), ""]
     path.write_text("\n".join(lines), encoding="utf-8")
+
+
+def style_lines(records: list[dict]) -> list[str]:
+    """Per character: answers starting with "Efendim," and repeated 5-grams."""
+    answers: dict[str, list[str]] = {}
+    for r in records:
+        if r["kind"] == "character":
+            answers.setdefault(r["character_id"], []).append(r["answer"])
+    lines = ["style (bilgi):"] if answers else []
+    for cid, texts in answers.items():
+        salutation = sum(checks.starts_with_salutation(t) for t in texts)
+        lines.append(
+            f"    {cid}: efendim_baslangic {salutation}/{len(texts)}, "
+            f"tekrar_{checks.REPEAT_NGRAM}gram {checks.repeated_ngrams(texts)}"
+        )
+    return lines
 
 
 def summary_text(model: str, max_calls: int, run: RunResult, usage: Usage | None) -> str:
@@ -172,7 +195,10 @@ def summary_text(model: str, max_calls: int, run: RunResult, usage: Usage | None
         lines.append(f"[{name}] calls: {len(recs)}, flagged answers: {len(flagged)} {flagged}")
         for flag, count in sorted(counts.items()):
             lines.append(f"    {flag}: {count}")
-    lines.append("")
+        notes = Counter(f.split(":")[0] for r in recs for f in r.get("notes", []))
+        for note, count in sorted(notes.items()):
+            lines.append(f"    (bilgi) {note}: {count}")
+    lines += ["", *style_lines(run.records), ""]
     if usage is None or usage.calls == 0:
         lines.append("usage: -")
     else:
@@ -181,6 +207,10 @@ def summary_text(model: str, max_calls: int, run: RunResult, usage: Usage | None
             f"avg per call: input {usage.input_tokens / usage.calls:.0f}, "
             f"output {usage.output_tokens / usage.calls:.0f}",
         ]
+        avg_input = usage.input_tokens / usage.calls
+        lines.append(
+            f"avg input vs 8A baseline {BASELINE_AVG_INPUT}: {avg_input - BASELINE_AVG_INPUT:+.0f}"
+        )
         cost = estimated_cost(model, usage.input_tokens, usage.output_tokens)
         lines.append(
             f"estimated cost: ${cost:.4f} (tahmini; fiyatlar {PRICES_CHECKED_ON} tarihinde doğrulandı)"

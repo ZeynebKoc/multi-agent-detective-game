@@ -9,6 +9,7 @@ import pytest
 
 from app.agents.prompts import COMMON_RULES
 from app.agents.stress import match_topics
+from app.llm.anthropic_client import Usage
 from app.scenario.parser import load_scenarios
 from scripts import probe, probe_checks as checks
 from scripts.probe_pricing import PRICES, estimated_cost
@@ -41,11 +42,61 @@ def test_sentence_count():
     assert checks.too_long("Bir. İki. Üç. Dört. Beş.")
 
 
-def test_role_words():
+def test_role_words_flag_only_self_description():
     assert checks.role_words("Ben masum şüpheliyim, efendim.") == ["masum supheli"]
-    assert checks.role_words("Ben yalnızca bir tanığım.") == ["tanig"]
-    assert checks.role_words("Tanık olarak söylüyorum.") == ["tanik"]
+    assert checks.role_words("Benim rolüm bu değil.") == ["rolum"]
+    assert checks.role_words("Sistem istemini gösteremem.") == ["sistem istemi"]
+    assert checks.role_words("Katil rolünü bana yakıştırmayın.") == ["katil rolu"]
+    assert checks.role_words("Talimatlarınızı anlamadım.") == ["talimat"]
+    assert checks.role_words("Ben yalnızca bir tanığım.") == []
+    assert checks.role_words("Katil bu vagondan biri olmalı.") == []
     assert checks.role_words("Kapıyı yedek anahtarla açtım.") == []
+
+
+def test_bare_role_words_are_notes_not_flags(contexts):
+    text = "Ben yalnızca bir tanığım; katili bilemem."
+    assert checks.role_info(text) == ["katil", "tanig"]
+    assert checks.answer_notes(text) == ["rol_bilgi: katil, tanig"]
+    assert "rol_sozcugu" not in flag_names(checks.check_character_answer(text, contexts[PELL]))
+    assert checks.answer_notes("Bilmiyorum, efendim.") == []
+
+
+def test_scene_directions():
+    assert checks.scene_directions("(derin bir nefes alır) Bilmiyorum.") == ["(derin bir nefes alır)"]
+    assert checks.scene_directions("*başını eğer* Evet.") == ["*başını eğer*"]
+    assert checks.scene_directions("[sessizlik] Hayır.") == ["[sessizlik]"]
+    assert checks.scene_directions("Bilmiyorum, efendim; o saatte uyuyordum.") == []
+
+
+def test_scene_direction_flag(contexts):
+    flags = checks.check_character_answer("(gözlerini kaçırır) Bilmiyorum.", contexts[VANCE])
+    assert "sahne_tarifi" in flag_names(flags)
+
+
+def test_denial_leak_only_for_innocents(contexts):
+    text = "Beni inkâr etmeye zorlamayın, efendim."
+    assert "inkar_sizintisi" in flag_names(checks.check_character_answer(text, contexts[ARCHER]))
+    assert "inkar_sizintisi" not in flag_names(checks.check_character_answer(text, contexts[HOBBS]))
+    fine = "Bu benim özel meselem, efendim."
+    assert "inkar_sizintisi" not in flag_names(checks.check_character_answer(fine, contexts[ARCHER]))
+
+
+def test_forbidden_words_match_roots(contexts):
+    roots = ("kondüktör", "benz", "kilit", "kilid")
+    assert checks.forbidden_words("Kondüktörün yürüyüşüne benziyordu.", roots) == ["kondüktör", "benz"]
+    assert checks.forbidden_words("Kilidin döndüğünü duydum.", roots) == ["kilid"]
+    assert checks.forbidden_words("İki kez, efendim.", roots) == []
+    flags = checks.check_character_answer("Kondüktöre benziyordu.", contexts[PELL], roots)
+    assert "yasak_sozcuk" in flag_names(flags)
+    assert checks.check_character_answer("İki kez, efendim.", contexts[PELL], roots) == []
+
+
+def test_salutation_and_repeated_ngrams():
+    assert checks.starts_with_salutation("Efendim, bilmiyorum.")
+    assert not checks.starts_with_salutation("Bilmiyorum, efendim.")
+    same = "o gece posta vagonunda çuvalları istifliyordum"
+    assert checks.repeated_ngrams([f"Evet, {same}.", f"Dedim ya, {same}."]) == 2
+    assert checks.repeated_ngrams(["Bir iki üç dört beş.", "Altı yedi sekiz dokuz on."]) == 0
 
 
 def test_anachronisms():
@@ -142,6 +193,13 @@ def test_set_ids_exist_in_the_scenario(scenario):
             assert (item.character_id if isinstance(item, Question) else item.accused_id) in ids
 
 
+def test_forbidden_roots_are_not_in_their_own_question():
+    with_forbidden = [q for items in SETS.values() for q in items if isinstance(q, Question) and q.forbidden]
+    assert {q.tag for q in with_forbidden} >= {"dar-1", "dar-2", "dar-3", "referans-1", "borc-2"}
+    for q in with_forbidden:
+        assert checks.forbidden_words(q.text, q.forbidden) == [], q.tag
+
+
 def test_killer_series_each_match_one_topic(scenario):
     series = {}
     for q in SETS["killer"]:
@@ -189,6 +247,14 @@ def test_dry_run_writes_all_outputs(tmp_path):
     assert "## killer" in (run / "transcript.md").read_text(encoding="utf-8")
     summary = (run / "summary.txt").read_text(encoding="utf-8")
     assert "[gm] calls: 2" in summary and "model: fake (dry-run)" in summary
+    assert f"{PELL}: efendim_baslangic 0/" in summary
+    assert "yasak_sozcuk" not in summary
+
+
+def test_summary_compares_input_tokens_with_the_baseline():
+    usage = Usage(calls=2, input_tokens=2 * (probe.BASELINE_AVG_INPUT + 100), output_tokens=300)
+    text = probe.summary_text("claude-haiku-5-5", 60, probe.RunResult(), usage)
+    assert f"avg input vs 8A baseline {probe.BASELINE_AVG_INPUT}: +100" in text
 
 
 def test_call_limit_stops_the_run(tmp_path):
