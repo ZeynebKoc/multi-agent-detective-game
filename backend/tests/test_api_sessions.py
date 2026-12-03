@@ -11,6 +11,8 @@ from fastapi.testclient import TestClient
 from app.deps import get_llm_client, get_session_store
 from app.game.session import GameRules
 from app.game.store import SessionStore
+from app.agents.prompts import NEUTRAL_STRESS_TEXT
+from app.llm.base import LLMError
 from app.llm.fake import FakeLLMClient
 from app.main import app
 from app.scenario.models import CharacterRole
@@ -57,11 +59,22 @@ def clients():
 
 
 @pytest.fixture
-def client(scenarios, clock, clients, tmp_path):
+def llm_down():
+    """Set ``llm_down["on"] = True`` to make every LLM call fail."""
+    return {"on": False}
+
+
+@pytest.fixture
+def client(scenarios, clock, clients, llm_down, tmp_path):
     store = SessionStore(scenarios, RULES, tmp_path, clock=clock)
 
+    def respond(request):
+        if llm_down["on"]:
+            raise LLMError(f"API hatası: {request.messages[-1].content}")
+        return "[fake] Yanıt."
+
     def make_llm():
-        llm = FakeLLMClient()
+        llm = FakeLLMClient(responder=respond)
         clients.append(llm)
         return llm
 
@@ -305,6 +318,52 @@ def test_everything_is_409_after_the_game(client):
         assert res.status_code == 409
         assert res.json() == {"detail": "game_over"}
     assert client.get(url(session_id, "case-file")).status_code == 200
+
+
+# ---- LLM errors -------------------------------------------------------------
+
+
+def test_failed_ask_is_502_and_changes_nothing(client, clients, clock, llm_down, tmp_path):
+    session_id = create(client)
+    clock.advance(30)
+    before = client.get(url(session_id)).json()
+
+    llm_down["on"] = True
+    res = client.post(url(session_id, "ask"), json={"character_id": CULPRIT, "question": QUESTION})
+    assert res.status_code == 502
+    assert res.json() == {"detail": "llm_error"}
+    assert QUESTION not in res.text and "API hatası" not in res.text
+    assert client.get(url(session_id)).json() == before
+    assert not (tmp_path / f"{session_id}.jsonl").exists()
+
+    # Same question again: no history from the failed call, stress counter not moved.
+    llm_down["on"] = False
+    res = client.post(url(session_id, "ask"), json={"character_id": CULPRIT, "question": QUESTION})
+    assert res.status_code == 200
+    retry = clients[0].calls[-1]
+    assert [m.content for m in retry.messages] == [QUESTION]
+    assert NEUTRAL_STRESS_TEXT in retry.system
+
+
+def test_failed_accusation_is_502_and_changes_nothing(client, clock, llm_down):
+    session_id = create(client)
+    client.post(url(session_id, "hint"))
+    clock.advance(30)
+    before = client.get(url(session_id)).json()
+
+    llm_down["on"] = True
+    for accused in (INNOCENT, CULPRIT):
+        res = client.post(
+            url(session_id, "accuse"), json={"character_id": accused, "reasoning": "gizli gerekçe"}
+        )
+        assert res.status_code == 502
+        assert res.json() == {"detail": "llm_error"}
+        assert "gizli gerekçe" not in res.text and CULPRIT not in res.text
+        assert client.get(url(session_id)).json() == before
+
+    llm_down["on"] = False
+    body = client.post(url(session_id, "accuse"), json={"character_id": INNOCENT}).json()
+    assert body["status"] == "active" and body["remaining_seconds"] == 450
 
 
 # ---- leakage ----------------------------------------------------------------

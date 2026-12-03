@@ -25,7 +25,7 @@ from app.game.session import (
     TimeUpError,
 )
 from app.game.store import ScenarioNotFoundError, SessionNotFoundError, SessionStore
-from app.llm.base import LLMClient
+from app.llm.base import LLMClient, LLMError
 from app.scenario.models import SLUG_PATTERN
 
 MAX_QUESTION_CHARS = 1000
@@ -144,6 +144,8 @@ def _open_game(store: SessionStore, session_id: str) -> Iterator[GameSession]:
         raise _error(status.HTTP_404_NOT_FOUND, "session_not_found") from None
     except GameStateError as exc:
         raise _error(status.HTTP_409_CONFLICT, _STATE_ERRORS[type(exc)]) from None
+    except LLMError:
+        raise _error(status.HTTP_502_BAD_GATEWAY, "llm_error") from None
 
 
 def _character_not_found() -> HTTPException:
