@@ -9,7 +9,7 @@ Dil: tr
 
 ### Özet
 
-Kasım 1894. Londra'dan Edinburgh'a giden Gece Postası'nda, birinci mevki vagonunda bir saat ustası ölü bulundu. Kompartımanın kapısı kilitliydi. Vagonun üç yolcusu ve vagondan sorumlu kondüktör ifade vermeye hazır. Sorguya başlamadan önce herkesin ifadesini dinlemen gerekecek.
+Kasım 1894. Londra'dan Edinburgh'a giden Gece Postası'nda, birinci mevki vagonunda bir saat ustası ölü bulundu. Kompartımanın kapısı kilitliydi. Vagonun üç yolcusu ve vagondan sorumlu kondüktör ifade vermeye hazır. Sorguya başlamadan önce herkesin ifadesini dinlemeniz gerekecek.
 
 ### Kurban Kartı
 
