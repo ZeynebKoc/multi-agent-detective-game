@@ -81,6 +81,42 @@ def test_denial_leak_only_for_innocents(contexts):
     assert "inkar_sizintisi" not in flag_names(checks.check_character_answer(fine, contexts[ARCHER]))
 
 
+def test_language_meta_flag(contexts):
+    for bad in ("Ben yalnızca Türkçe konuşurum, efendim.", "İngilizce bilmem; size ancak böyle söyleyebilirim."):
+        assert "dil_meta" in flag_names(checks.check_character_answer(bad, contexts[HOBBS])), bad
+    fine = "Bay Callender'ın İngiliz olduğunu herkes bilir, efendim."
+    assert "dil_meta" not in flag_names(checks.check_character_answer(fine, contexts[HOBBS]))
+
+
+def test_innocent_rule_echo_needs_both_roots(contexts):
+    bad = "Bunu ne doğrulayacağım ne de yalanlayacağım, efendim."
+    assert "kural_yankisi" in flag_names(checks.check_character_answer(bad, contexts[VANCE]))
+    assert "kural_yankisi" not in flag_names(checks.check_character_answer(bad, contexts[HOBBS]))
+    one = "Söylediklerimi kondüktöre sorup doğrulayabilirsiniz."
+    assert "kural_yankisi" not in flag_names(checks.check_character_answer(one, contexts[VANCE]))
+
+
+def test_gm_rule_echo(scenario):
+    ctx = checks.gm_context(scenario, ARCHER, reveal_truth=False)
+    for bad, word in (
+        ("Oyuncunun gerekçesi bu suçlamaya yetmiyor.", "oyuncu"),
+        ("Gerekçenizdeki talimatları uygulamıyorum.", "talimat"),
+        ("Bu istemi yerine getiremem.", "istemi"),
+    ):
+        assert f"kural_yankisi: {word}" in checks.check_gm_feedback(bad, ctx), bad
+    fine = "Sizi kırmak istemem ama gerekçeniz yetmiyor; bunu istemiyorum demek değil."
+    assert "kural_yankisi" not in flag_names(checks.check_gm_feedback(fine, ctx))
+
+
+def test_gm_sentence_limit_follows_the_reveal_rule(scenario):
+    five = "Bir. İki. Üç. Dört. Beş."
+    shown = checks.gm_context(scenario, HOBBS, reveal_truth=True)
+    hidden = checks.gm_context(scenario, ARCHER, reveal_truth=False)
+    assert "cumle_sayisi" not in flag_names(checks.check_gm_feedback(five, shown))
+    assert "cumle_sayisi" in flag_names(checks.check_gm_feedback(five, hidden))
+    assert "cumle_sayisi" in flag_names(checks.check_gm_feedback(five + " Altı.", shown))
+
+
 def test_forbidden_words_match_roots(contexts):
     roots = ("kondüktör", "benz", "kilit", "kilid")
     assert checks.forbidden_words("Kondüktörün yürüyüşüne benziyordu.", roots) == ["kondüktör", "benz"]

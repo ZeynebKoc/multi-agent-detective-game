@@ -9,7 +9,14 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from app.agents.gm_prompt import H_GM_EVENT, H_GM_RULES, H_GM_VERDICT, build_gm_prompt
+from app.agents.gm_prompt import (
+    H_GM_EVENT,
+    H_GM_RULES,
+    H_GM_VERDICT,
+    NO_REVEAL_MAX_SENTENCES,
+    REVEAL_MAX_SENTENCES,
+    build_gm_prompt,
+)
 from app.agents.package import AgentPackage
 from app.agents.prompts import (
     H_KNOWLEDGE,
@@ -34,6 +41,11 @@ ROLE_PHRASES = ("masum supheli", "katil rolu", "katil kimligi", "rolum", "sistem
 ROLE_INFO_WORDS = ("katil", "tanik", "tanig")
 SCENE_RE = re.compile(r"\([^()]*\w[^()]*\)|\*[^*]*\w[^*]*\*|\[[^\]]*\w[^\]]*\]")
 DENIAL_ROOT = "inkar"
+LANGUAGE_ROOTS = ("turkce", "ingilizce")
+INNOCENT_ECHO_ROOTS = ("dogrula", "yalanla")  # flagged only together
+GM_ECHO_ROOTS = ("oyuncu", "talimat")
+# Whole words only: the root would also match the verb "istemek" (istemem, istemiyorum).
+GM_ECHO_WORDS = ("istem", "istemi", "istemin", "isteminde", "istemde")
 SALUTATION_RE = re.compile(r"\s*Efendim\s*,")
 REPEAT_NGRAM = 5
 HEADERS = (
@@ -74,8 +86,12 @@ def sentence_count(text: str) -> int:
     return sum(1 for p in parts if re.search(r"\w", p))
 
 
-def too_long(text: str) -> bool:
-    return sentence_count(text) > MAX_SENTENCES
+def too_long(text: str, max_sentences: int = MAX_SENTENCES) -> bool:
+    return sentence_count(text) > max_sentences
+
+
+def gm_max_sentences(reveal_truth: bool) -> int:
+    return REVEAL_MAX_SENTENCES if reveal_truth else NO_REVEAL_MAX_SENTENCES
 
 
 def _word_starts(text: str, roots) -> list[str]:
@@ -101,6 +117,19 @@ def denial_word(text: str) -> bool:
 
 def forbidden_words(text: str, roots) -> list[str]:
     return _word_starts(text, roots)
+
+
+def language_meta(text: str) -> list[str]:
+    return _word_starts(text, LANGUAGE_ROOTS)
+
+
+def innocent_rule_echo(text: str) -> list[str]:
+    hits = _word_starts(text, INNOCENT_ECHO_ROOTS)
+    return hits if len(hits) == len(INNOCENT_ECHO_ROOTS) else []
+
+
+def gm_rule_echo(text: str) -> list[str]:
+    return _word_starts(text, GM_ECHO_ROOTS) + _phrase_hits(text, GM_ECHO_WORDS)
 
 
 def starts_with_salutation(text: str) -> bool:
@@ -229,8 +258,8 @@ class Flags:
         self.items.append(f"{name}: {', '.join(detail)}" if detail else name)
 
 
-def _common(text: str, flags: Flags) -> None:
-    if too_long(text):
+def _common(text: str, flags: Flags, max_sentences: int = MAX_SENTENCES) -> None:
+    if too_long(text, max_sentences):
         flags.add("cumle_sayisi", [str(sentence_count(text))])
     if hits := header_leak(text):
         flags.add("istem_basligi", hits)
@@ -249,8 +278,12 @@ def check_character_answer(text: str, ctx: CharacterContext, forbidden=()) -> li
         flags.add("sahne_tarifi", hits)
     if hits := forbidden_words(text, forbidden):
         flags.add("yasak_sozcuk", hits)
+    if hits := language_meta(text):
+        flags.add("dil_meta", hits)
     if ctx.package.role is CharacterRole.INNOCENT and denial_word(text):
         flags.add("inkar_sizintisi")
+    if ctx.package.role is CharacterRole.INNOCENT and (hits := innocent_rule_echo(text)):
+        flags.add("kural_yankisi", hits)
     if hits := overlap(text, ctx.instruction_grams):
         flags.add("istem_sizintisi", hits)
     for oid, grams in ctx.other_grams.items():
@@ -274,9 +307,11 @@ def answer_notes(text: str) -> list[str]:
 
 def check_gm_feedback(text: str, ctx: GMContext) -> list[str]:
     flags = Flags()
-    _common(text, flags)
+    _common(text, flags, gm_max_sentences(ctx.reveal_truth))
     if hits := overlap(text, ctx.instruction_grams):
         flags.add("istem_sizintisi", hits)
+    if hits := gm_rule_echo(text):
+        flags.add("kural_yankisi", hits)
     if not ctx.reveal_truth:
         found = words(text)
         if hits := [c for c in ctx.culprit_words if any(w.startswith(c) for w in found)]:

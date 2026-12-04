@@ -17,19 +17,22 @@ H_GM_EVENT = "## OLAY ÖZETİ (yalnızca sende; oyuncu ve karakterler bilmez)"
 H_GM_VERDICT = "## KARAR (kesin ve değiştirilemez)"
 H_GM_RULES = "## KURALLAR"
 
+REVEAL_MAX_SENTENCES = 5
+NO_REVEAL_MAX_SENTENCES = 4
+
 REVEAL_RULE = (
     "Failin kim olduğunu ve olay örgüsünü yalnızca Gerçek Olay Örgüsü ve Zaman "
     "Çizelgesi'ndeki bilgilerle kısaca açıkla; yeni nesne, ayrıntı, kişi ya da sıra "
     "ekleme, olayların saat sırasını aynen koru. Her ayrıntıyı sayma; yalnızca failin "
     "kim olduğunu, nedenini ve oyuncunun gerekçesinin hangi kısmının doğru olduğunu "
-    "özetle. En fazla 5 cümle yaz. Ünlemli bir açılış kalıbıyla başlama."
+    f"özetle. En fazla {REVEAL_MAX_SENTENCES} cümle yaz. Ünlemli bir açılış kalıbıyla başlama."
 )
 NO_REVEAL_RULE = (
     "Failin kimliğini, gizli bilgileri ve olay örgüsünün ayrıntılarını AÇIKLAMA; "
     "doğru kişiyi ima edecek bir ifade de kullanma. Suçlanan kişi dışında hiçbir "
     "karakterin adını ya da mesleğini anma. Oyuncunun gerekçesinde eksik kalan "
     "kanıtları ya da kimlerin gözden kaçtığını sayma; yalnızca bu gerekçenin neden "
-    "yetmediğini genel biçimde söyle. En fazla 4 cümle yaz."
+    f"yetmediğini genel biçimde söyle. En fazla {NO_REVEAL_MAX_SENTENCES} cümle yaz."
 )
 
 # Used when the feedback keeps naming the real culprit while the truth is hidden.
