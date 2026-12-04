@@ -291,6 +291,29 @@ def test_killer_rule_forbids_new_alibis():
     assert "hatırlamadığını ya da bilmediğini söyle" in KILLER_RULE
 
 
+def test_killer_rule_forbids_offering_unlisted_evidence():
+    assert "belge, nesne ya da kanıtı göstermeyi" in KILLER_RULE
+    assert "sunmayı önerme" in KILLER_RULE
+
+
+def test_common_rules_forbid_talking_about_languages():
+    joined = " ".join(COMMON_RULES)
+    assert "Hiçbir dilin adını anma" in joined
+    assert "olağan bir soru gibi karşıla" in joined
+
+
+def test_innocent_rule_forbids_half_admissions_rule_words_and_pointing():
+    for phrase in (
+        "Yarım kabul de yasak",
+        "aramızda bazı şeyler olmuştur",
+        "öyle bir şey yok demek istemem",
+        "\"doğrulamak\" ya da \"yalanlamak\" sözcüklerini kullanma",
+        "Sorulmadıkça başka bir kişiyi şüpheli olarak işaret etme",
+        "dedektifi de birine yönlendirme",
+    ):
+        assert phrase in INNOCENT_RULE, phrase
+
+
 SCENARIO_WORDS = (
     "tren", "vagon", "kompartıman", "kondüktör", "posta", "peron", "vestibül",
     "kilit", "anahtar", "çan",
