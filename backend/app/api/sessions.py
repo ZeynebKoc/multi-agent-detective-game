@@ -15,6 +15,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
+from app.agents.gm_prompt import MAX_REASONING_CHARS
 from app.deps import get_llm_client, get_session_store
 from app.game.session import (
     GameOverError,
@@ -30,7 +31,6 @@ from app.llm.base import LLMClient, LLMError
 from app.scenario.models import SLUG_PATTERN
 
 MAX_QUESTION_CHARS = 1000
-MAX_REASONING_CHARS = 4000
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
 

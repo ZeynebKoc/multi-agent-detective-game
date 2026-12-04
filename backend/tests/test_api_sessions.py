@@ -315,6 +315,14 @@ def test_correct_accusation_wins_and_names_the_culprit(client):
     assert client.get(url(session_id)).json()["status"] == "won"
 
 
+def test_reasoning_at_the_limit_reaches_the_game_master_whole(client, clients):
+    session_id = create(client)
+    reasoning = "§" * 2000
+    res = client.post(url(session_id, "accuse"), json={"character_id": INNOCENT, "reasoning": reasoning})
+    assert res.status_code == 200
+    assert clients[0].calls[-1].messages[-1].content.count("§") == 2000
+
+
 def test_second_wrong_accusation_loses(client):
     session_id = create(client)
     client.post(url(session_id, "accuse"), json={"character_id": INNOCENT})
@@ -328,7 +336,7 @@ def test_accuse_unknown_character_and_invalid_input(client, clients):
     res = client.post(url(session_id, "accuse"), json={"character_id": "sherlock"})
     assert res.status_code == 404
     assert res.json() == {"detail": "character_not_found"}
-    too_long = {"character_id": CULPRIT, "reasoning": "x" * 4001}
+    too_long = {"character_id": CULPRIT, "reasoning": "x" * 2001}
     assert client.post(url(session_id, "accuse"), json=too_long).status_code == 422
     assert client.post(url(session_id, "accuse"), json={}).status_code == 422
     assert clients[0].calls == []
