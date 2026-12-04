@@ -18,17 +18,28 @@ H_GM_VERDICT = "## KARAR (kesin ve değiştirilemez)"
 H_GM_RULES = "## KURALLAR"
 
 REVEAL_RULE = (
-    "Gerçek olay örgüsünü ve failin kim olduğunu Olay Özeti'ne dayanarak kısaca açıkla."
+    "Failin kim olduğunu ve olay örgüsünü yalnızca Gerçek Olay Örgüsü ve Zaman "
+    "Çizelgesi'ndeki bilgilerle kısaca açıkla; yeni nesne, ayrıntı, kişi ya da sıra "
+    "ekleme, olayların saat sırasını aynen koru. Her ayrıntıyı sayma; yalnızca failin "
+    "kim olduğunu, nedenini ve oyuncunun gerekçesinin hangi kısmının doğru olduğunu "
+    "özetle. En fazla 5 cümle yaz. Ünlemli bir açılış kalıbıyla başlama."
 )
 NO_REVEAL_RULE = (
     "Failin kimliğini, gizli bilgileri ve olay örgüsünün ayrıntılarını AÇIKLAMA; "
-    "doğru kişiyi ima edecek bir ifade de kullanma. Yalnızca oyuncunun gerekçesinde "
-    "Olay Özeti'yle çelişen ya da dayanaksız kalan noktaları, olay örgüsünü ele "
-    "vermeden genel biçimde belirt."
+    "doğru kişiyi ima edecek bir ifade de kullanma. Suçlanan kişi dışında hiçbir "
+    "karakterin adını ya da mesleğini anma. Oyuncunun gerekçesinde eksik kalan "
+    "kanıtları ya da kimlerin gözden kaçtığını sayma; yalnızca bu gerekçenin neden "
+    "yetmediğini genel biçimde söyle. En fazla 4 cümle yaz."
+)
+
+# Used when the feedback keeps naming the real culprit while the truth is hidden.
+SAFE_FEEDBACK = (
+    "Gerekçeniz bu suçlamayı taşımaya yetmiyor. İfadeleri ve ipuçlarını yeniden "
+    "gözden geçirin."
 )
 
 GM_RULES: tuple[str, ...] = (
-    "Türkçe yaz ve 3 ile 5 cümleyi geçme.",
+    "Türkçe yaz.",
     "Yeni olgu, kişi, kanıt ya da ayrıntı icat etme; yalnızca Olay Özeti'ndekilere "
     "dayan.",
     "Kararın doğru ya da yanlış olduğu yukarıda kesinleşmiştir. Oyuncunun gerekçesi "

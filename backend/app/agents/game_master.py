@@ -9,13 +9,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from app.agents.character import CharacterAgent
-from app.agents.gm_prompt import build_gm_prompt, build_gm_user_message
+from app.agents.gm_prompt import SAFE_FEEDBACK, build_gm_prompt, build_gm_user_message
 from app.agents.package import AgentPackage
 from app.llm.base import LLMClient, Message
-from app.scenario.models import Scenario
+from app.scenario.models import Character, Scenario
+from app.scenario.text import normalize_phrase
 
 FEEDBACK_MAX_TOKENS = 500
 FEEDBACK_TEMPERATURE = 0.4
+MIN_TOKEN_CHARS = 3
 
 
 @dataclass(frozen=True)
@@ -29,6 +31,40 @@ def accuses_culprit(scenario: Scenario, accused_id: str) -> bool:
     """True when the accused is the killer. KeyError for an unknown id."""
     accused = scenario.get_character(accused_id)
     return accused.id == scenario.culprit.id
+
+
+def _tokens(*texts: str) -> frozenset[str]:
+    return frozenset(
+        w for text in texts for w in normalize_phrase(text).split() if len(w) >= MIN_TOKEN_CHARS
+    )
+
+
+def _occupation(scenario: Scenario, character_id: str) -> str:
+    return next(
+        (p.occupation for p in scenario.case_file.people if p.character_id == character_id), ""
+    )
+
+
+# Names match whole words; occupations match as prefixes (suffix without apostrophe).
+@dataclass(frozen=True)
+class CulpritGuard:
+    names: frozenset[str]
+    occupation_roots: frozenset[str]
+
+    @classmethod
+    def for_accusation(cls, scenario: Scenario, accused: Character) -> CulpritGuard:
+        culprit = scenario.culprit
+        allowed = _tokens(accused.name, accused.id, _occupation(scenario, accused.id))
+        return cls(
+            names=_tokens(culprit.name, culprit.id) - allowed,
+            occupation_roots=_tokens(_occupation(scenario, culprit.id)) - allowed,
+        )
+
+    def leaks(self, text: str) -> bool:
+        return any(
+            w in self.names or any(w.startswith(r) for r in self.occupation_roots)
+            for w in normalize_phrase(text).split()
+        )
 
 
 class GameMaster:
@@ -64,10 +100,20 @@ class GameMaster:
         system = build_gm_prompt(
             self.scenario, accused, correct=correct, reveal_truth=reveal_truth
         )
-        feedback = self._llm.complete(
+        messages = [Message("user", build_gm_user_message(accused, reasoning))]
+        feedback = self._feedback(system, messages)
+        if not reveal_truth and not correct:
+            guard = CulpritGuard.for_accusation(self.scenario, accused)
+            if guard.leaks(feedback):
+                feedback = self._feedback(system, messages)
+                if guard.leaks(feedback):
+                    feedback = SAFE_FEEDBACK
+        return Verdict(correct=correct, accused_id=accused.id, feedback=feedback)
+
+    def _feedback(self, system: str, messages: list[Message]) -> str:
+        return self._llm.complete(
             system,
-            [Message("user", build_gm_user_message(accused, reasoning))],
+            messages,
             max_tokens=FEEDBACK_MAX_TOKENS,
             temperature=FEEDBACK_TEMPERATURE,
         ).strip()
-        return Verdict(correct=correct, accused_id=accused.id, feedback=feedback)

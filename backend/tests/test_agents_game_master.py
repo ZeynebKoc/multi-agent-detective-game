@@ -7,12 +7,13 @@ from pathlib import Path
 import pytest
 
 from app.agents.character import CharacterAgent
-from app.agents.game_master import GameMaster, Verdict, accuses_culprit
+from app.agents.game_master import CulpritGuard, GameMaster, Verdict, accuses_culprit
 from app.agents.gm_prompt import (
     MAX_REASONING_CHARS,
     NO_REASONING_TEXT,
     NO_REVEAL_RULE,
     REVEAL_RULE,
+    SAFE_FEEDBACK,
     build_gm_prompt,
     build_gm_user_message,
 )
@@ -221,6 +222,66 @@ def test_very_long_reasoning_is_truncated(scenario):
 def test_feedback_is_the_stripped_model_reply(scenario):
     gm = GameMaster(scenario, FakeLLMClient(["  Kısa geri bildirim.  "]))
     assert gm.judge("julian-archer", "Gerekçe.").feedback == "Kısa geri bildirim."
+
+
+def test_reveal_rules_limit_sentences_and_scope():
+    assert "En fazla 4 cümle" in NO_REVEAL_RULE
+    assert "Suçlanan kişi dışında hiçbir karakterin adını" in NO_REVEAL_RULE
+    assert "gözden kaçtığını sayma" in NO_REVEAL_RULE
+    assert "En fazla 5 cümle" in REVEAL_RULE
+    assert "Her ayrıntıyı sayma" in REVEAL_RULE
+    assert "saat sırasını aynen koru" in REVEAL_RULE
+    assert "Ünlemli" in REVEAL_RULE
+
+
+# ---- culprit guard (reveal_truth=False) ---------------------------------------
+
+
+def test_guard_tokens_come_from_the_culprits_name_id_and_occupation(scenario):
+    guard = CulpritGuard.for_accusation(scenario, scenario.get_character("julian-archer"))
+    assert guard.names == {"walter", "hobbs"}
+    assert guard.occupation_roots == {"konduktor"}
+    assert guard.leaks("Asıl fail Hobbs'tur.")
+    assert guard.leaks("Kondüktörün ifadesine bakın.")
+    assert not guard.leaks("Teğmen Archer'ın borcu tek başına yetmez.")
+
+
+def test_guard_retries_once_when_the_feedback_names_the_culprit(scenario):
+    llm = FakeLLMClient(["Asıl fail Walter Hobbs'tur.", "Gerekçeniz yetersiz kalıyor."])
+    verdict = GameMaster(scenario, llm).judge("julian-archer", "Borcu vardı.")
+    assert verdict.feedback == "Gerekçeniz yetersiz kalıyor."
+    assert verdict.correct is False
+    assert len(llm.calls) == 2
+    assert llm.calls[0] == llm.calls[1]
+
+
+def test_guard_falls_back_after_two_leaks(scenario):
+    llm = FakeLLMClient(["Hobbs'a bakın.", "Hobbs yalan söylüyor."])
+    verdict = GameMaster(scenario, llm).judge("eleanor-vance", "Anahtar ondaydı.")
+    assert verdict.feedback == SAFE_FEEDBACK
+    assert verdict.correct is False
+    assert len(llm.calls) == 2
+
+
+def test_guard_catches_the_culprits_occupation(scenario):
+    llm = FakeLLMClient(["Kondüktörün ifadesine bakın.", "Kondüktör yalan söylüyor."])
+    verdict = GameMaster(scenario, llm).judge("septimus-pell", "Duvardan duydu.")
+    assert verdict.feedback == SAFE_FEEDBACK
+
+
+def test_guard_allows_the_accused_name(scenario):
+    llm = FakeLLMClient(["Teğmen Julian Archer'ın borcu cinayeti açıklamıyor."])
+    verdict = GameMaster(scenario, llm).judge("julian-archer", "Borcu vardı.")
+    assert "Archer" in verdict.feedback and len(llm.calls) == 1
+    llm = FakeLLMClient(["Hobbs'u suçladınız."])
+    verdict = GameMaster(scenario, llm).judge("walter-hobbs", "Kondüktör.")
+    assert verdict.feedback == "Hobbs'u suçladınız." and len(llm.calls) == 1
+
+
+def test_guard_is_off_when_the_truth_is_revealed(scenario):
+    llm = FakeLLMClient(["Fail Walter Hobbs'tu; kondüktör ana anahtarı kullandı."])
+    verdict = GameMaster(scenario, llm).judge("eleanor-vance", "Anahtar.", reveal_truth=True)
+    assert "Hobbs" in verdict.feedback and len(llm.calls) == 1
 
 
 def test_gm_is_stateless_between_judgements(scenario):
