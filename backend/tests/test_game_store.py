@@ -30,6 +30,12 @@ def store(scenario, tmp_path) -> SessionStore:
     return SessionStore({scenario.id: scenario}, RULES, tmp_path, clock=lambda: 0.0)
 
 
+def start_game(store, llm):
+    game = store.create(llm)
+    game.start()
+    return game
+
+
 def test_create_uses_a_random_hex_id_and_the_default_scenario(store, scenario):
     game = store.create(FakeLLMClient())
     assert re.fullmatch(r"[0-9a-f]{32}", game.session_id)
@@ -70,8 +76,8 @@ def test_unknown_session(store):
 
 def test_each_session_keeps_its_own_client(store):
     first_llm, second_llm = FakeLLMClient(), FakeLLMClient()
-    first = store.create(first_llm)
-    second = store.create(second_llm)
+    first = start_game(store, first_llm)
+    second = start_game(store, second_llm)
     with store.locked(first.session_id) as game:
         game.ask("walter-hobbs", QUESTION)
         game.accuse("eleanor-vance", "Gerekçe.")
@@ -83,7 +89,7 @@ def test_each_session_keeps_its_own_client(store):
 
 
 def test_concurrent_hint_requests_give_exactly_three(store):
-    game = store.create(FakeLLMClient())
+    game = start_game(store, FakeLLMClient())
     results: list[str] = []
     start = threading.Barrier(6)
 
@@ -118,7 +124,7 @@ def test_requests_to_one_session_run_one_at_a_time(store):
             state["active"] -= 1
         return "Yanıt."
 
-    game = store.create(FakeLLMClient(responder=slow))
+    game = start_game(store, FakeLLMClient(responder=slow))
 
     def worker(character_id):
         with store.locked(game.session_id) as locked:
@@ -145,7 +151,7 @@ def test_different_sessions_do_not_wait_for_each_other(store):
         meet.wait()
         return "Yanıt."
 
-    games = [store.create(FakeLLMClient(responder=responder)) for _ in range(2)]
+    games = [start_game(store, FakeLLMClient(responder=responder)) for _ in range(2)]
 
     def worker(session_id):
         try:

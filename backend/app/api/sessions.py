@@ -22,6 +22,7 @@ from app.game.session import (
     GameStateError,
     GameStatus,
     NoHintsLeftError,
+    NotStartedError,
     TimeUpError,
 )
 from app.game.store import ScenarioNotFoundError, SessionNotFoundError, SessionStore
@@ -43,6 +44,7 @@ ReasoningIn = Annotated[
 ]
 
 _STATE_ERRORS: dict[type[GameStateError], str] = {
+    NotStartedError: "not_started",
     GameOverError: "game_over",
     TimeUpError: "time_up",
     NoHintsLeftError: "no_hints_left",
@@ -68,6 +70,7 @@ class CreateSessionResponse(BaseModel):
 
 
 class SessionStateResponse(BaseModel):
+    started: bool
     status: GameStatus
     remaining_seconds: int
     wrong_accusations: int
@@ -152,6 +155,18 @@ def _character_not_found() -> HTTPException:
     return _error(status.HTTP_404_NOT_FOUND, "character_not_found")
 
 
+def _state_response(game: GameSession) -> SessionStateResponse:
+    return SessionStateResponse(
+        started=game.started,
+        status=game.status,
+        remaining_seconds=game.remaining_seconds,
+        wrong_accusations=game.wrong_accusations,
+        hints_used=game.hints_used,
+        hints_remaining=game.hints_remaining,
+        hints=list(game.given_hints),
+    )
+
+
 StoreDep = Annotated[SessionStore, Depends(get_session_store)]
 
 
@@ -184,14 +199,14 @@ def create_session(
 @router.get("/{session_id}", response_model=SessionStateResponse)
 def get_session(session_id: str, store: StoreDep) -> SessionStateResponse:
     with _open_game(store, session_id) as game:
-        return SessionStateResponse(
-            status=game.status,
-            remaining_seconds=game.remaining_seconds,
-            wrong_accusations=game.wrong_accusations,
-            hints_used=game.hints_used,
-            hints_remaining=game.hints_remaining,
-            hints=list(game.given_hints),
-        )
+        return _state_response(game)
+
+
+@router.post("/{session_id}/start", response_model=SessionStateResponse)
+def start(session_id: str, store: StoreDep) -> SessionStateResponse:
+    with _open_game(store, session_id) as game:
+        game.start()
+        return _state_response(game)
 
 
 @router.get("/{session_id}/case-file", response_model=CaseFileResponse)

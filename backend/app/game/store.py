@@ -63,7 +63,7 @@ class SessionStore:
             return len(self._sessions)
 
     def create(self, llm: LLMClient, scenario_id: str | None = None) -> GameSession:
-        """Start a new game with its own LLM client. The timer starts now."""
+        """Create a new game with its own LLM client. Its clock starts on start()."""
         scenario_id = scenario_id or self.default_scenario_id
         try:
             scenario = self._scenarios[scenario_id]
