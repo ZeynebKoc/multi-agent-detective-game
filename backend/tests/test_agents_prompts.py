@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -242,9 +243,73 @@ def test_stress_texts_contain_no_scenario_data(scenario):
 def test_innocent_stress_keeps_honesty_and_secrets():
     for text in STRESS_TEXTS[CharacterRole.INNOCENT][1:]:
         assert "yalan söylemez" in text
-        assert "inkâr" in text
+        assert "ne doğrular ne yalanlar" in text
         assert "geçiştir" in text
-    assert "kendiliğinden açmazsın" in STRESS_TEXTS[CharacterRole.INNOCENT][2]
+    assert "kendiliğinden de açmazsın" in STRESS_TEXTS[CharacterRole.INNOCENT][2]
+
+
+def test_innocent_texts_do_not_use_the_word_denial():
+    # The model echoed "inkâr" from the prompt into its answers.
+    for text in (INNOCENT_RULE, *STRESS_TEXTS[CharacterRole.INNOCENT]):
+        assert "inkâr" not in text and "inkar" not in text
+
+
+def test_innocent_rule_neither_confirms_nor_denies_and_varies():
+    assert "ne doğrula ne yalanla" in INNOCENT_RULE
+    assert "aynı kalıpla yapma" in INNOCENT_RULE
+
+
+def test_common_rules_cover_language_scenes_numbers_and_repetition():
+    joined = " ".join(COMMON_RULES)
+    for phrase in (
+        "baştan sona Türkçe",
+        "tek bir sözcüğü başka dilde yazma",
+        "parantez, yıldız ya da köşeli parantez",
+        "bilgi setinde yazıldığı gibi",
+        "kendini düzeltir gibi",
+        "durak ya da kişi adı uydurma",
+        "art arda aynı hitapla",
+        "kelimesi kelimesine tekrar etme",
+    ):
+        assert phrase in joined, phrase
+
+
+def test_witness_rule_one_fact_per_question():
+    for phrase in (
+        "yalnızca o sesi anlat",
+        "kime ait olduğunu, kime benzediğini ya da kim olduğunu sorarsa",
+        "en fazla iki bilgi",
+        "en fazla 3 cümle",
+        "Kötü yanıt",
+        "İyi yanıt",
+    ):
+        assert phrase in WITNESS_RULE, phrase
+
+
+def test_killer_rule_forbids_new_alibis():
+    assert "yeni bir alibi, yer ya da kişi uydurma" in KILLER_RULE
+    assert "hatırlamadığını ya da bilmediğini söyle" in KILLER_RULE
+
+
+SCENARIO_WORDS = (
+    "tren", "vagon", "kompartıman", "kondüktör", "posta", "peron", "vestibül",
+    "kilit", "anahtar", "çan",
+)  # fmt: skip
+
+
+def test_rule_texts_contain_no_scenario_data(scenario):
+    names = [c.name for c in scenario.characters] + [scenario.case_file.victim.name]
+    # The period rule mentions 1894 on purpose (known open issue).
+    rules = [r for r in COMMON_RULES if "1894" not in r]
+    for text in (*rules, WITNESS_RULE, INNOCENT_RULE, KILLER_RULE):
+        for name in names:
+            for part in name.split():
+                assert part not in text, (part, text)
+        without_counts = re.sub(r"\d+ ile \d+ cümle|en fazla \d+ cümle", "", text)
+        assert not any(ch.isdigit() for ch in without_counts), text
+        lowered = text.lower()
+        for word in SCENARIO_WORDS:
+            assert f" {word}" not in f" {lowered}", (word, text)
 
 
 def test_witness_stress_forbids_lies_and_guesses():
