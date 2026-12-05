@@ -5,7 +5,7 @@ import * as api from '../api/client'
 import { ApiError, type ErrorCode } from '../api/errors'
 import type { CaseFile, GameStatus, SessionState } from '../api/types'
 import { MAX_QUESTION_CHARS, MAX_REASONING_CHARS, charCount } from './limits'
-import { type ClockAnchor, displayRemaining } from './time'
+import { type ClockAnchor, displayRemaining, nextAnchor } from './time'
 
 export interface Exchange {
   question: string
@@ -85,21 +85,6 @@ const initialState: PersistedState & ServerState & RuntimeState = {
   sessionExpired: false,
 }
 
-const anchor = (remainingSeconds: number): ClockAnchor => ({
-  remainingSeconds,
-  receivedAt: performance.now(),
-})
-
-const fromServer = (s: SessionState): Partial<ServerState> => ({
-  started: s.started,
-  status: s.status,
-  wrongAccusations: s.wrong_accusations,
-  hintsUsed: s.hints_used,
-  hintsRemaining: s.hints_remaining,
-  hints: s.hints,
-  clock: anchor(s.remaining_seconds),
-})
-
 const codeOf = (err: unknown): ErrorCode => {
   if (err instanceof ApiError) return err.code
   console.error(err)
@@ -119,6 +104,19 @@ let changes = 0
 export const useGameStore = create<GameStore>()(
   persist(
     (set, get) => {
+      const clockFor = (serverSeconds: number, stillRunning: boolean): ClockAnchor =>
+        nextAnchor(get().clock, isRunning(get()), stillRunning, serverSeconds, performance.now())
+
+      const fromServer = (s: SessionState): Partial<ServerState> => ({
+        started: s.started,
+        status: s.status,
+        wrongAccusations: s.wrong_accusations,
+        hintsUsed: s.hints_used,
+        hintsRemaining: s.hints_remaining,
+        hints: s.hints,
+        clock: clockFor(s.remaining_seconds, s.started && s.status === 'active'),
+      })
+
       const expire = () => {
         set({ ...initialState, sessionExpired: true, error: 'session_not_found' })
       }
@@ -184,6 +182,8 @@ export const useGameStore = create<GameStore>()(
               timeLimitSeconds: created.time_limit_seconds,
               caseFile,
               ...fromServer(state),
+              // A new game never inherits the previous game's clock.
+              clock: { remainingSeconds: state.remaining_seconds, receivedAt: performance.now() },
             })
             return true
           } catch (err) {
@@ -213,7 +213,7 @@ export const useGameStore = create<GameStore>()(
                 ...get().conversations,
                 [characterId]: [...history, { question: text, answer: res.answer }],
               },
-              clock: anchor(res.remaining_seconds),
+              clock: clockFor(res.remaining_seconds, true),
             })
           })
         },
@@ -252,7 +252,7 @@ export const useGameStore = create<GameStore>()(
               },
               status: res.status,
               wrongAccusations: get().wrongAccusations + (res.correct ? 0 : 1),
-              clock: anchor(res.remaining_seconds),
+              clock: clockFor(res.remaining_seconds, res.status === 'active'),
             })
             await refresh(id).catch(() => undefined)
           })
