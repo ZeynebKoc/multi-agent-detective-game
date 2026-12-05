@@ -28,6 +28,7 @@ interface PersistedState {
   conversations: Record<string, Exchange[]>
   notes: string
   lastAccusation: AccusationOutcome | null
+  activeCharacterId: string | null
 }
 
 interface ServerState {
@@ -58,6 +59,7 @@ interface Actions {
   syncState: () => Promise<boolean>
   restore: () => Promise<boolean>
   setNotes: (notes: string) => void
+  setActiveCharacter: (characterId: string | null) => void
   clearError: () => void
   reset: () => void
 }
@@ -71,6 +73,7 @@ const initialState: PersistedState & ServerState & RuntimeState = {
   conversations: {},
   notes: '',
   lastAccusation: null,
+  activeCharacterId: null,
   started: false,
   status: 'active',
   wrongAccusations: 0,
@@ -295,6 +298,8 @@ export const useGameStore = create<GameStore>()(
 
         setNotes: (notes) => set({ notes }),
 
+        setActiveCharacter: (activeCharacterId) => set({ activeCharacterId }),
+
         clearError: () => set({ error: null }),
 
         reset: () => {
@@ -314,6 +319,7 @@ export const useGameStore = create<GameStore>()(
         conversations: s.conversations,
         notes: s.notes,
         lastAccusation: s.lastAccusation,
+        activeCharacterId: s.activeCharacterId,
       }),
     },
   ),

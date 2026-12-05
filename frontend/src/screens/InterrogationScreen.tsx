@@ -2,9 +2,11 @@ import { useRef, useState } from 'react'
 
 import type { ErrorCode } from '../api/errors'
 import type { CaseFile } from '../api/types'
+import ConversationLog from '../components/ConversationLog'
 import ConversationPanel from '../components/ConversationPanel'
 import HintDialog from '../components/HintDialog'
 import Modal from '../components/Modal'
+import NotesBox from '../components/NotesBox'
 import PeopleBoard from '../components/PeopleBoard'
 import TopBar from '../components/TopBar'
 import { useGameStore } from '../game/store'
@@ -25,7 +27,8 @@ export default function InterrogationScreen({ caseFile }: { caseFile: CaseFile }
 
   const [showCaseFile, setShowCaseFile] = useState(false)
   const [showHints, setShowHints] = useState(false)
-  const [activeId, setActiveId] = useState<string | null>(null)
+  const activeId = useGameStore((s) => s.activeCharacterId)
+  const setActiveId = useGameStore((s) => s.setActiveCharacter)
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [askingId, setAskingId] = useState<string | null>(null)
   const [askError, setAskError] = useState<AskError | null>(null)
@@ -72,7 +75,10 @@ export default function InterrogationScreen({ caseFile }: { caseFile: CaseFile }
       />
 
       <div className="grid flex-1 grid-cols-1 lg:min-h-0 lg:grid-cols-[minmax(14rem,16rem)_minmax(30rem,1fr)_minmax(18rem,22rem)]">
-        <aside className="min-w-0 border-b lg:min-h-0 lg:overflow-y-auto lg:border-r lg:border-b-0" />
+        <aside className="flex min-w-0 flex-col border-b lg:min-h-0 lg:overflow-hidden lg:border-r lg:border-b-0">
+          <NotesBox />
+          <ConversationLog people={caseFile.people} />
+        </aside>
 
         <main className="board-area min-w-0 p-4 sm:p-8 lg:min-h-0 lg:overflow-y-auto">
           <PeopleBoard
