@@ -3,7 +3,13 @@ import { useState } from 'react'
 import type { PersonCard } from '../api/types'
 import { initials } from '../game/format'
 
-export default function PeopleBoard({ people }: { people: PersonCard[] }) {
+type Props = {
+  people: PersonCard[]
+  activeId: string | null
+  onInterrogate: (characterId: string) => void
+}
+
+export default function PeopleBoard({ people, activeId, onInterrogate }: Props) {
   const [flipped, setFlipped] = useState<ReadonlySet<string>>(new Set())
 
   const toggle = (id: string) => {
@@ -19,10 +25,11 @@ export default function PeopleBoard({ people }: { people: PersonCard[] }) {
     <ul className="people-board">
       {people.map((p) => {
         const isFlipped = flipped.has(p.character_id)
+        const highlight = p.character_id === activeId ? 'outline-3 -outline-offset-3' : ''
         return (
           <li
             key={p.character_id}
-            className="relative flex min-w-0 overflow-hidden border [overflow-wrap:anywhere]"
+            className={`relative flex min-w-0 overflow-hidden border [overflow-wrap:anywhere] ${highlight}`}
           >
             <button
               type="button"
@@ -45,7 +52,7 @@ export default function PeopleBoard({ people }: { people: PersonCard[] }) {
               <div className="absolute inset-0 flex items-center gap-3 overflow-y-auto p-3 sm:flex-col sm:items-stretch sm:gap-2">
                 <p className="hidden sm:block">{p.name}</p>
                 <dl className="min-w-0 flex-1 sm:flex-none">
-                  <div>
+                  <div className="hidden sm:block">
                     <dt className="inline">Meslek: </dt>
                     <dd className="inline">{p.occupation}</dd>
                   </div>
@@ -54,7 +61,14 @@ export default function PeopleBoard({ people }: { people: PersonCard[] }) {
                     <dd className="inline">{p.location}</dd>
                   </div>
                 </dl>
-                <div className="shrink-0 sm:mt-auto">
+                <div className="flex shrink-0 flex-wrap gap-2 sm:mt-auto">
+                  <button
+                    type="button"
+                    className="border px-3 py-1"
+                    onClick={() => onInterrogate(p.character_id)}
+                  >
+                    Sorgula
+                  </button>
                   <button
                     type="button"
                     className="border px-3 py-1"

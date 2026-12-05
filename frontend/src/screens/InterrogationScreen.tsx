@@ -1,6 +1,8 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
+import type { ErrorCode } from '../api/errors'
 import type { CaseFile } from '../api/types'
+import ConversationPanel from '../components/ConversationPanel'
 import HintDialog from '../components/HintDialog'
 import Modal from '../components/Modal'
 import PeopleBoard from '../components/PeopleBoard'
@@ -10,12 +12,53 @@ import { useRemaining } from '../game/useRemaining'
 import { useStateSync } from '../game/useStateSync'
 import CaseFileView from './CaseFileView'
 
+type AskError = { characterId: string; code: ErrorCode }
+
 export default function InterrogationScreen({ caseFile }: { caseFile: CaseFile }) {
   useStateSync()
   const remaining = useRemaining()
+  const timeUp = remaining <= 0
   const hintsRemaining = useGameStore((s) => s.hintsRemaining)
+  const conversations = useGameStore((s) => s.conversations)
+  const pending = useGameStore((s) => s.pending)
+  const ask = useGameStore((s) => s.ask)
+
   const [showCaseFile, setShowCaseFile] = useState(false)
   const [showHints, setShowHints] = useState(false)
+  const [activeId, setActiveId] = useState<string | null>(null)
+  const [drafts, setDrafts] = useState<Record<string, string>>({})
+  const [askingId, setAskingId] = useState<string | null>(null)
+  const [askError, setAskError] = useState<AskError | null>(null)
+  const panelRef = useRef<HTMLElement>(null)
+
+  const active = caseFile.people.find((p) => p.character_id === activeId) ?? null
+
+  const interrogate = (characterId: string) => {
+    setActiveId(characterId)
+    // Below lg the columns are stacked, so bring the panel into view.
+    if (window.matchMedia('(width < 64rem)').matches) {
+      panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }
+
+  const clearErrorFor = (characterId: string) =>
+    setAskError((e) => (e?.characterId === characterId ? null : e))
+
+  const send = async (characterId: string) => {
+    if (useGameStore.getState().pending) return
+    setAskingId(characterId)
+    clearErrorFor(characterId)
+    // The answer goes to the person asked, even if the player has moved on.
+    const ok = await ask(characterId, drafts[characterId] ?? '')
+    setAskingId(null)
+    if (ok) {
+      setDrafts((d) => ({ ...d, [characterId]: '' }))
+      clearErrorFor(characterId)
+      return
+    }
+    const code = useGameStore.getState().error
+    if (code) setAskError({ characterId, code })
+  }
 
   return (
     // lg and up: the page itself does not scroll, each column scrolls on its own.
@@ -32,11 +75,34 @@ export default function InterrogationScreen({ caseFile }: { caseFile: CaseFile }
         <aside className="min-w-0 border-b lg:min-h-0 lg:overflow-y-auto lg:border-r lg:border-b-0" />
 
         <main className="board-area min-w-0 p-4 sm:p-8 lg:min-h-0 lg:overflow-y-auto">
-          <PeopleBoard people={caseFile.people} />
+          <PeopleBoard
+            people={caseFile.people}
+            activeId={activeId}
+            onInterrogate={interrogate}
+          />
         </main>
 
-        <aside className="flex min-w-0 flex-col border-t lg:min-h-0 lg:overflow-y-auto lg:border-t-0 lg:border-l">
-          <p className="p-4">Sorgulamak için bir kartı çevirip Sorgula'ya basın.</p>
+        <aside
+          ref={panelRef}
+          className="flex min-w-0 flex-col border-t lg:min-h-0 lg:overflow-hidden lg:border-t-0 lg:border-l"
+        >
+          {active ? (
+            <ConversationPanel
+              key={active.character_id}
+              person={active}
+              history={conversations[active.character_id] ?? []}
+              draft={drafts[active.character_id] ?? ''}
+              onDraftChange={(text) => setDrafts((d) => ({ ...d, [active.character_id]: text }))}
+              onSend={() => void send(active.character_id)}
+              onClose={() => setActiveId(null)}
+              waiting={askingId === active.character_id}
+              locked={pending}
+              timeUp={timeUp}
+              error={askError?.characterId === active.character_id ? askError.code : null}
+            />
+          ) : (
+            <p className="p-4">Sorgulamak için bir kartı çevirip Sorgula'ya basın.</p>
+          )}
         </aside>
       </div>
 
@@ -52,7 +118,7 @@ export default function InterrogationScreen({ caseFile }: { caseFile: CaseFile }
         </Modal>
       )}
 
-      {showHints && <HintDialog timeUp={remaining <= 0} onClose={() => setShowHints(false)} />}
+      {showHints && <HintDialog timeUp={timeUp} onClose={() => setShowHints(false)} />}
     </div>
   )
 }
