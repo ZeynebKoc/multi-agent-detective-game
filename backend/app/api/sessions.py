@@ -3,7 +3,6 @@
 Every response has an explicit model, so nothing beyond the listed fields can
 reach the client. Before the game ends no response names the killer or carries
 hidden scenario text; errors use fixed codes and never echo scenario data.
-The developer panel (Step 10) is not part of this router.
 """
 
 from __future__ import annotations
@@ -78,6 +77,8 @@ class SessionStateResponse(BaseModel):
     hints_remaining: int
     # Only the hints already given, in the order they were given.
     hints: list[str]
+    penalty_seconds: int
+    max_wrong_accusations: int
 
 
 class VictimCardOut(BaseModel):
@@ -165,6 +166,8 @@ def _state_response(game: GameSession) -> SessionStateResponse:
         hints_used=game.hints_used,
         hints_remaining=game.hints_remaining,
         hints=list(game.given_hints),
+        penalty_seconds=game.rules.penalty_seconds,
+        max_wrong_accusations=game.rules.max_wrong_accusations,
     )
 
 
@@ -243,7 +246,7 @@ def ask(session_id: str, body: AskRequest, store: StoreDep) -> AskResponse:
             exchange = game.ask(body.character_id, body.question)
         except KeyError:
             raise _character_not_found() from None
-        # Role and stress level stay on the server (debug panel: Step 10).
+        # Role and stress level stay on the server.
         return AskResponse(answer=exchange.answer, remaining_seconds=game.remaining_seconds)
 
 

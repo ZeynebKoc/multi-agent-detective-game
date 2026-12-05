@@ -38,6 +38,8 @@ interface ServerState {
   hintsUsed: number
   hintsRemaining: number
   hints: string[]
+  penaltySeconds: number
+  maxWrongAccusations: number
   caseFile: CaseFile | null
   clock: ClockAnchor | null
 }
@@ -80,6 +82,8 @@ const initialState: PersistedState & ServerState & RuntimeState = {
   hintsUsed: 0,
   hintsRemaining: 0,
   hints: [],
+  penaltySeconds: 0,
+  maxWrongAccusations: 0,
   caseFile: null,
   clock: null,
   pending: false,
@@ -117,6 +121,8 @@ export const useGameStore = create<GameStore>()(
         hintsUsed: s.hints_used,
         hintsRemaining: s.hints_remaining,
         hints: s.hints,
+        penaltySeconds: s.penalty_seconds,
+        maxWrongAccusations: s.max_wrong_accusations,
         clock: clockFor(s.remaining_seconds, s.started && s.status === 'active'),
       })
 

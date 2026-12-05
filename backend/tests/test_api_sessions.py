@@ -136,6 +136,8 @@ def test_initial_state(client):
         "hints_used": 0,
         "hints_remaining": 3,
         "hints": [],
+        "penalty_seconds": 120,
+        "max_wrong_accusations": 2,
     }
 
 

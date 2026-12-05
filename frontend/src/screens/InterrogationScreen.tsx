@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 
 import type { ErrorCode } from '../api/errors'
 import type { CaseFile } from '../api/types'
+import AccusationBlock from '../components/AccusationBlock'
 import ConversationLog from '../components/ConversationLog'
 import ConversationPanel from '../components/ConversationPanel'
 import HintDialog from '../components/HintDialog'
@@ -78,6 +79,7 @@ export default function InterrogationScreen({ caseFile }: { caseFile: CaseFile }
         <aside className="flex min-w-0 flex-col border-b lg:min-h-0 lg:overflow-hidden lg:border-r lg:border-b-0">
           <NotesBox />
           <ConversationLog people={caseFile.people} />
+          <AccusationBlock people={caseFile.people} timeUp={timeUp} />
         </aside>
 
         <main className="board-area min-w-0 p-4 sm:p-8 lg:min-h-0 lg:overflow-y-auto">

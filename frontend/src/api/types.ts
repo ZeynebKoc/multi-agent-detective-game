@@ -17,6 +17,8 @@ export interface SessionState {
   hints_used: number
   hints_remaining: number
   hints: string[]
+  penalty_seconds: number
+  max_wrong_accusations: number
 }
 
 export interface VictimCard {

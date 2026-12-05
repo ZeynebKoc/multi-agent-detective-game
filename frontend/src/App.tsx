@@ -4,7 +4,7 @@ import { currentScreen } from './game/screen'
 import { useGameStore } from './game/store'
 import CaseFileView from './screens/CaseFileView'
 import InterrogationScreen from './screens/InterrogationScreen'
-import ResultPlaceholder from './screens/ResultPlaceholder'
+import ResultScreen from './screens/ResultScreen'
 import StartScreen from './screens/StartScreen'
 import UnavailableScreen from './screens/UnavailableScreen'
 
@@ -34,7 +34,7 @@ function App() {
     case 'interrogation':
       return caseFile && <InterrogationScreen caseFile={caseFile} />
     case 'result':
-      return <ResultPlaceholder />
+      return caseFile && <ResultScreen caseFile={caseFile} />
   }
 }
 
