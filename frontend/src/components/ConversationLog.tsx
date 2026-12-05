@@ -1,6 +1,6 @@
 import type { PersonCard } from '../api/types'
 import { useGameStore } from '../game/store'
-import Initials from './Initials'
+import Portrait from './Portrait'
 
 export default function ConversationLog({ people }: { people: PersonCard[] }) {
   const conversations = useGameStore((s) => s.conversations)
@@ -22,7 +22,7 @@ export default function ConversationLog({ people }: { people: PersonCard[] }) {
             <li key={p.character_id} className={`rounded border bg-card ${open}`}>
               <details>
                 <summary className="flex cursor-pointer items-center gap-2 px-2 py-1.5">
-                  <Initials name={p.name} tone={index} />
+                  <Portrait name={p.name} portraitId={p.character_id} tone={index} />
                   <span className="min-w-0 flex-1">{p.name}</span>
                   <span className="shrink-0 font-ui text-xs text-muted">{history.length} soru</span>
                 </summary>

@@ -2,9 +2,10 @@ import { useState } from 'react'
 
 import type { PersonCard } from '../api/types'
 import { initials } from '../game/format'
+import { usePortrait } from '../game/portraits'
 import { personTone } from '../game/tones'
 import BoardStrings from './BoardStrings'
-import Initials from './Initials'
+import Portrait from './Portrait'
 
 type Props = {
   people: PersonCard[]
@@ -52,6 +53,23 @@ function PaperFilters() {
   )
 }
 
+function BoardPhoto({ person, index }: { person: PersonCard; index: number }) {
+  const { src, onError } = usePortrait(person.character_id)
+  return (
+    <span
+      className={`board-photo hidden min-h-0 flex-1 items-center justify-center font-display text-5xl text-[rgb(251_245_234/0.92)] sm:flex ${src ? 'board-photo-portrait' : ''}`}
+      style={{ background: personTone(index) }}
+      aria-hidden="true"
+    >
+      {src ? (
+        <img src={src} alt="" aria-hidden="true" className="portrait-img" onError={onError} />
+      ) : (
+        initials(person.name)
+      )}
+    </span>
+  )
+}
+
 export default function PeopleBoard({ people, activeId, onInterrogate }: Props) {
   const [flipped, setFlipped] = useState<ReadonlySet<string>>(new Set())
 
@@ -91,15 +109,9 @@ export default function PeopleBoard({ people, activeId, onInterrogate }: Props) 
                 onClick={() => toggle(p.character_id)}
               >
                 <span className="sm:hidden">
-                  <Initials name={p.name} tone={index} size="md" />
+                  <Portrait name={p.name} portraitId={p.character_id} tone={index} size="md" />
                 </span>
-                <span
-                  className="board-photo hidden min-h-0 flex-1 items-center justify-center font-display text-5xl text-[rgb(251_245_234/0.92)] sm:flex"
-                  style={{ background: personTone(index) }}
-                  aria-hidden="true"
-                >
-                  {initials(p.name)}
-                </span>
+                <BoardPhoto person={p} index={index} />
                 <span className="flex min-w-0 flex-col sm:h-11 sm:shrink-0 sm:justify-center">
                   <span className="font-display sm:text-xl sm:italic">{p.name}</span>
                   <span className="font-ui text-[0.8125rem] text-muted sm:hidden">{p.occupation}</span>

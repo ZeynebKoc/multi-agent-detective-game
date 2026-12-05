@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 import type { CaseFile } from '../api/types'
 import ErrorNotice from '../components/ErrorNotice'
-import Initials from '../components/Initials'
+import Portrait from '../components/Portrait'
 import { useGameStore } from '../game/store'
 
 const PAGES = ['Özet', 'Kurban', 'Kişiler', 'Başlangıç Olguları'] as const
@@ -11,12 +11,17 @@ type Props =
   | { mode: 'intro'; caseFile: CaseFile }
   | { mode: 'read'; caseFile: CaseFile; onClose: () => void }
 
-type CardProps = { name: string; tone: number | 'victim'; lines: [string, string][] }
+type CardProps = {
+  name: string
+  portraitId: string
+  tone: number | 'victim'
+  lines: [string, string][]
+}
 
-function Card({ name, tone, lines }: CardProps) {
+function Card({ name, portraitId, tone, lines }: CardProps) {
   return (
     <div className="flex gap-3 rounded border bg-card p-3">
-      <Initials name={name} tone={tone} size="md" />
+      <Portrait name={name} portraitId={portraitId} tone={tone} size="md" />
       <div>
         <p className="font-display text-[1.0625rem] font-bold italic">{name}</p>
         <dl className="text-[0.8125rem]">
@@ -59,6 +64,7 @@ export default function CaseFileView(props: Props) {
         {page === 1 && (
           <Card
             name={caseFile.victim.name}
+            portraitId="victim"
             tone="victim"
             lines={[
               ['Yaş', String(caseFile.victim.age)],
@@ -74,6 +80,7 @@ export default function CaseFileView(props: Props) {
               <Card
                 key={p.character_id}
                 name={p.name}
+                portraitId={p.character_id}
                 tone={index}
                 lines={[
                   ['Meslek', p.occupation],

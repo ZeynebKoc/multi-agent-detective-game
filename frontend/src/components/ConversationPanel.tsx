@@ -5,7 +5,7 @@ import type { PersonCard } from '../api/types'
 import { MAX_QUESTION_CHARS, charCount } from '../game/limits'
 import type { Exchange } from '../game/store'
 import ErrorNotice from './ErrorNotice'
-import Initials from './Initials'
+import Portrait from './Portrait'
 
 type Props = {
   person: PersonCard
@@ -53,7 +53,13 @@ export default function ConversationPanel({
   return (
     <section className="flex flex-1 flex-col lg:min-h-0">
       <header className="flex items-center gap-2.5 border-b p-3">
-        <Initials name={person.name} tone={tone} size="md" ring="gold" />
+        <Portrait
+          name={person.name}
+          portraitId={person.character_id}
+          tone={tone}
+          size="md"
+          ring="gold"
+        />
         <div className="min-w-0 flex-1">
           <h2 className="section-title text-[1.3125rem]">{person.name}</h2>
           <p className="flex items-center gap-1.5 font-ui text-xs text-muted">

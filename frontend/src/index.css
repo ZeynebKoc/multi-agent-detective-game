@@ -232,6 +232,13 @@
     color: #e2c27a;
   }
 
+  .portrait-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 30%;
+  }
+
   .btn-band:focus-visible {
     outline: 0.125rem solid var(--color-gold);
     outline-offset: 0.125rem;
@@ -363,6 +370,25 @@
     .board-photo {
       filter: url(#photo-rough) sepia(0.35);
       box-shadow: inset 0 0 3rem rgb(20 10 0 / 0.65);
+    }
+
+    .board-photo-portrait {
+      position: relative;
+      filter: sepia(0.15);
+      box-shadow: none;
+    }
+
+    .board-photo-portrait img {
+      position: absolute;
+      inset: 0;
+    }
+
+    .board-photo-portrait::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      box-shadow: inset 0 0 3rem rgb(20 10 0 / 0.65);
+      pointer-events: none;
     }
   }
 
