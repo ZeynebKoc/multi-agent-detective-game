@@ -1,9 +1,35 @@
+import { useEffect } from 'react'
+
+import { currentScreen } from './game/screen'
+import { useGameStore } from './game/store'
+import CaseFileView from './screens/CaseFileView'
+import InterrogationPlaceholder from './screens/InterrogationPlaceholder'
+import ResultPlaceholder from './screens/ResultPlaceholder'
+import StartScreen from './screens/StartScreen'
+import UnavailableScreen from './screens/UnavailableScreen'
+
 function App() {
-  return (
-    <main className="flex min-h-screen items-center justify-center bg-stone-50 text-stone-900">
-      <h1 className="text-3xl font-semibold">Dedektif Oyunu</h1>
-    </main>
-  )
+  const screen = useGameStore(currentScreen)
+  const caseFile = useGameStore((s) => s.caseFile)
+
+  useEffect(() => {
+    void useGameStore.getState().restore()
+  }, [])
+
+  switch (screen) {
+    case 'loading':
+      return <p className="p-6">Yükleniyor…</p>
+    case 'start':
+      return <StartScreen />
+    case 'unavailable':
+      return <UnavailableScreen />
+    case 'case-file':
+      return caseFile && <CaseFileView mode="intro" caseFile={caseFile} />
+    case 'interrogation':
+      return <InterrogationPlaceholder />
+    case 'result':
+      return <ResultPlaceholder />
+  }
 }
 
 export default App
