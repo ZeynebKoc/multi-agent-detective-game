@@ -30,18 +30,18 @@ export default function HintDialog({ timeUp, onClose }: Props) {
   }
 
   return (
-    <Modal label="İpuçları" onClose={onClose} className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto border p-4">
+    <Modal label="İpuçları" onClose={onClose} className="paper m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto p-4">
       <div className="flex flex-col gap-3">
         <header className="flex items-center justify-between gap-4">
-          <h2 className="text-xl">İpuçları</h2>
-          <button type="button" className="border px-3 py-1" onClick={onClose}>
+          <h2 className="section-title">İpuçları</h2>
+          <button type="button" className="btn btn-sm" onClick={onClose}>
             Kapat
           </button>
         </header>
         {hints.length === 0 ? (
-          <p>Henüz ipucu almadınız.</p>
+          <p className="text-muted">Henüz ipucu almadınız.</p>
         ) : (
-          <ol className="list-decimal pl-6">
+          <ol className="flex list-decimal flex-col gap-1 pl-6">
             {hints.map((hint) => (
               <li key={hint}>{hint}</li>
             ))}
@@ -50,13 +50,13 @@ export default function HintDialog({ timeUp, onClose }: Props) {
         <ErrorNotice code={error} />
         <button
           type="button"
-          className="self-start border px-4 py-2"
+          className="btn btn-primary self-start"
           disabled={pending || lockReason !== null}
           onClick={() => void take()}
         >
           {pending ? 'İpucu alınıyor…' : 'Yeni ipucu al'}
         </button>
-        {lockReason && <p>{lockReason}</p>}
+        {lockReason && <p className="font-ui text-muted">{lockReason}</p>}
       </div>
     </Modal>
   )

@@ -18,7 +18,11 @@ function App() {
 
   switch (screen) {
     case 'loading':
-      return <p className="p-6">Yükleniyor…</p>
+      return (
+        <div className="desk min-h-dvh p-6">
+          <p className="font-ui text-band-text">Yükleniyor…</p>
+        </div>
+      )
     case 'start':
       return <StartScreen />
     case 'unavailable':
@@ -26,9 +30,11 @@ function App() {
     case 'case-file':
       return (
         caseFile && (
-          <main className="mx-auto max-w-2xl p-6">
-            <CaseFileView mode="intro" caseFile={caseFile} />
-          </main>
+          <div className="desk min-h-dvh p-4 sm:p-6">
+            <main className="paper mx-auto max-w-2xl p-6">
+              <CaseFileView mode="intro" caseFile={caseFile} />
+            </main>
+          </div>
         )
       )
     case 'interrogation':

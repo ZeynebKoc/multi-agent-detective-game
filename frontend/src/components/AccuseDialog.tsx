@@ -48,33 +48,33 @@ export default function AccuseDialog({ person, reasoning, timeUp, onClose }: Pro
     <Modal
       label="Suçlama"
       onClose={onClose}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto border p-4"
+      className="paper m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto p-4"
     >
       {phase === 'confirm' ? (
         <div className="flex flex-col gap-3">
-          <h2 className="text-xl">{person.name} suçlansın mı?</h2>
+          <h2 className="section-title">{person.name} suçlansın mı?</h2>
           <p>{ruleText}</p>
           <ErrorNotice code={error} />
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              className="border px-4 py-2"
+              className="btn btn-danger"
               disabled={pending}
               onClick={() => void confirm()}
             >
               {pending ? 'Suçlanıyor…' : 'Suçla'}
             </button>
-            <button type="button" className="border px-4 py-2" disabled={pending} onClick={onClose}>
+            <button type="button" className="btn" disabled={pending} onClick={onClose}>
               Vazgeç
             </button>
           </div>
         </div>
       ) : (
         <div className="flex flex-col gap-3">
-          <h2 className="text-xl">Suçlamanız yanlış.</h2>
+          <h2 className="section-title">Suçlamanız yanlış.</h2>
           <p className="whitespace-pre-line">{feedback}</p>
           {penalty > 0 && <p>Sürenizden {formatDuration(penalty)} düştü.</p>}
-          <button type="button" className="self-start border px-4 py-2" onClick={onClose}>
+          <button type="button" className="btn self-start" onClick={onClose}>
             Kapat
           </button>
         </div>

@@ -22,6 +22,8 @@ export default function InterrogationScreen({ caseFile }: { caseFile: CaseFile }
   const remaining = useRemaining()
   const timeUp = remaining <= 0
   const hintsRemaining = useGameStore((s) => s.hintsRemaining)
+  const hintsUsed = useGameStore((s) => s.hints.length)
+  const timeLimit = useGameStore((s) => s.timeLimitSeconds ?? 0)
   const conversations = useGameStore((s) => s.conversations)
   const pending = useGameStore((s) => s.pending)
   const ask = useGameStore((s) => s.ask)
@@ -35,7 +37,8 @@ export default function InterrogationScreen({ caseFile }: { caseFile: CaseFile }
   const [askError, setAskError] = useState<AskError | null>(null)
   const panelRef = useRef<HTMLElement>(null)
 
-  const active = caseFile.people.find((p) => p.character_id === activeId) ?? null
+  const activeIndex = caseFile.people.findIndex((p) => p.character_id === activeId)
+  const active = activeIndex >= 0 ? caseFile.people[activeIndex] : null
 
   const interrogate = (characterId: string) => {
     setActiveId(characterId)
@@ -70,13 +73,15 @@ export default function InterrogationScreen({ caseFile }: { caseFile: CaseFile }
       <TopBar
         title={caseFile.title}
         remaining={remaining}
+        timeLimit={timeLimit}
         hintsRemaining={hintsRemaining}
+        hintsUsed={hintsUsed}
         onOpenHints={() => setShowHints(true)}
         onOpenCaseFile={() => setShowCaseFile(true)}
       />
 
       <div className="grid flex-1 grid-cols-1 lg:min-h-0 lg:grid-cols-[minmax(14rem,16rem)_minmax(30rem,1fr)_minmax(18rem,22rem)]">
-        <aside className="flex min-w-0 flex-col border-b lg:min-h-0 lg:overflow-hidden lg:border-r lg:border-b-0">
+        <aside className="side-panel side-panel-left flex min-w-0 flex-col border-b lg:min-h-0 lg:overflow-hidden lg:border-r lg:border-b-0">
           <NotesBox />
           <ConversationLog people={caseFile.people} />
           <AccusationBlock people={caseFile.people} timeUp={timeUp} />
@@ -92,12 +97,13 @@ export default function InterrogationScreen({ caseFile }: { caseFile: CaseFile }
 
         <aside
           ref={panelRef}
-          className="flex min-w-0 flex-col border-t lg:min-h-0 lg:overflow-hidden lg:border-t-0 lg:border-l"
+          className="side-panel side-panel-right flex min-w-0 flex-col border-t lg:min-h-0 lg:overflow-hidden lg:border-t-0 lg:border-l"
         >
           {active ? (
             <ConversationPanel
               key={active.character_id}
               person={active}
+              tone={activeIndex}
               history={conversations[active.character_id] ?? []}
               draft={drafts[active.character_id] ?? ''}
               onDraftChange={(text) => setDrafts((d) => ({ ...d, [active.character_id]: text }))}
@@ -109,7 +115,7 @@ export default function InterrogationScreen({ caseFile }: { caseFile: CaseFile }
               error={askError?.characterId === active.character_id ? askError.code : null}
             />
           ) : (
-            <p className="p-4">Sorgulamak için bir kartı çevirip Sorgula'ya basın.</p>
+            <p className="p-4 text-muted">Sorgulamak için bir kartı çevirip Sorgula'ya basın.</p>
           )}
         </aside>
       </div>
@@ -118,9 +124,9 @@ export default function InterrogationScreen({ caseFile }: { caseFile: CaseFile }
         <Modal
           label="Vaka Dosyası"
           onClose={() => setShowCaseFile(false)}
-          className="m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto"
+          className="desk m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto p-4 sm:p-6"
         >
-          <div className="mx-auto max-w-2xl p-6">
+          <div className="paper mx-auto max-w-2xl p-6">
             <CaseFileView mode="read" caseFile={caseFile} onClose={() => setShowCaseFile(false)} />
           </div>
         </Modal>

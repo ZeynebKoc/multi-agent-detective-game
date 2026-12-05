@@ -28,13 +28,17 @@ export default function AccusationBlock({ people, timeUp }: Props) {
 
   return (
     <section
-      className={`flex shrink-0 flex-col gap-2 border-t p-3 ${timeUp ? 'order-first border-b' : ''}`}
+      className={`flex shrink-0 flex-col gap-2 border-t bg-[rgb(176_85_46/0.07)] p-3 ${timeUp ? 'order-first border-b' : ''}`}
     >
-      {timeUp && <p role="status">Süreniz doldu; son kararınızı verin.</p>}
-      <h2 className="text-lg">Son karar</h2>
+      {timeUp && (
+        <p role="status" className="border-l-[0.1875rem] border-danger pl-2 font-ui font-semibold">
+          Süreniz doldu; son kararınızı verin.
+        </p>
+      )}
+      <h2 className="section-title section-title-rule">Son karar</h2>
       <select
         ref={selectRef}
-        className="border p-2"
+        className="field"
         aria-label="Suçlanacak kişi"
         value={selectedId}
         onChange={(e) => setSelectedId(e.target.value)}
@@ -47,22 +51,23 @@ export default function AccusationBlock({ people, timeUp }: Props) {
         ))}
       </select>
       <textarea
-        className="h-20 resize-none border p-2"
+        className="field h-20 resize-none"
         aria-label="Gerekçeniz"
         placeholder="Gerekçeniz"
         value={reasoning}
         onChange={(e) => setReasoning(e.target.value)}
       />
       <div className="flex items-center justify-between gap-2">
-        <span>
+        <span className="font-ui text-xs text-muted">
           {count} / {MAX_REASONING_CHARS}
         </span>
         <button
           type="button"
-          className="border px-4 py-2"
+          className="btn btn-danger"
           disabled={!canAccuse}
           onClick={() => setConfirming(true)}
         >
+          <GavelIcon />
           Suçla
         </button>
       </div>
@@ -75,5 +80,21 @@ export default function AccusationBlock({ people, timeUp }: Props) {
         />
       )}
     </section>
+  )
+}
+
+function GavelIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M14 4l6 6M11 7l6 6M12.5 5.5l-6 6M4 20l7-7" />
+    </svg>
   )
 }
