@@ -263,6 +263,124 @@
     }
   }
 
+  /* Evidence board: leather desk inside a gilt frame. */
+  .board-area::after {
+    content: "";
+    position: absolute;
+    inset: 0.75rem;
+    z-index: 7;
+    border: 1px solid rgb(201 163 90 / 0.6);
+    box-shadow:
+      inset 0 0 0 0.1875rem #2a190c,
+      inset 0 0 0 0.25rem rgb(201 163 90 / 0.3);
+    pointer-events: none;
+  }
+
+  .board-corner {
+    position: absolute;
+    z-index: 8;
+    width: 2.5rem;
+    height: 2.5rem;
+    color: var(--color-gold);
+    pointer-events: none;
+  }
+
+  .board-card {
+    position: relative;
+    z-index: 1;
+    background: var(--color-card);
+    border: 1px solid var(--color-line);
+    border-radius: 0.25rem;
+    overflow: hidden;
+  }
+
+  .board-card-active {
+    outline: 0.125rem solid var(--color-gold);
+    outline-offset: 0.125rem;
+  }
+
+  .board-anchor {
+    position: absolute;
+    top: 0.375rem;
+    left: 50%;
+  }
+
+  @media (width >= 40rem) {
+    .board-card {
+      background: none;
+      border: 0;
+      border-radius: 0;
+      overflow: visible;
+    }
+
+    /* Worn paper behind the content, so text and buttons are not distorted. */
+    .board-card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: var(--grain), var(--color-card);
+      box-shadow: 0 0.5rem 1.25rem rgb(0 0 0 / 0.5);
+      filter: url(#paper-rough);
+    }
+
+    .board-card:hover::after {
+      box-shadow: 0 0.75rem 1.75rem rgb(0 0 0 / 0.6);
+    }
+
+    .board-card:nth-child(4n + 1) {
+      rotate: -2.2deg;
+      translate: 0.25rem 0.125rem;
+    }
+
+    .board-card:nth-child(4n + 2) {
+      rotate: 1.6deg;
+      translate: -0.125rem -0.25rem;
+    }
+
+    .board-card:nth-child(4n + 3) {
+      rotate: 1.1deg;
+      translate: -0.25rem 0.25rem;
+    }
+
+    .board-card:nth-child(4n + 4) {
+      rotate: -1.7deg;
+      translate: 0.125rem 0.125rem;
+    }
+
+    .board-card-active {
+      outline-offset: 0.375rem;
+    }
+
+    .board-card-active::after,
+    .board-card-active:hover::after {
+      box-shadow:
+        0 0 0 1px var(--color-gold),
+        0 0 2.25rem rgb(214 170 90 / 0.55),
+        0 0.5rem 1.25rem rgb(0 0 0 / 0.5);
+    }
+
+    .board-photo {
+      filter: url(#photo-rough) sepia(0.35);
+      box-shadow: inset 0 0 3rem rgb(20 10 0 / 0.65);
+    }
+  }
+
+  .board-tag {
+    position: absolute;
+    top: 1.25rem;
+    left: 0.875rem;
+    z-index: 3;
+    padding: 0.125rem 0.5rem;
+    font-family: var(--font-ui);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--color-ink);
+    background: radial-gradient(circle at 30% 30%, #f2d99c, #c9a35a);
+    border-radius: 1rem;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+  }
+
   /* lg: the board area has a fixed height, so the cards also fit it vertically. */
   @media (width >= 64rem) {
     .board-area {

@@ -1,7 +1,5 @@
 import { initials } from '../game/format'
-
-const TONES = ['#7a5a3c', '#5c4a3a', '#8a6440', '#4f3f33']
-const VICTIM_TONE = '#3b2a1e'
+import { VICTIM_TONE, personTone } from '../game/tones'
 
 type Props = {
   name: string
@@ -11,7 +9,7 @@ type Props = {
 }
 
 export default function Initials({ name, tone, size = 'sm', ring = 'line' }: Props) {
-  const background = tone === 'victim' ? VICTIM_TONE : TONES[tone % TONES.length]
+  const background = tone === 'victim' ? VICTIM_TONE : personTone(tone)
   const sizeClass = size === 'sm' ? 'h-8 w-8 text-[0.8125rem]' : 'h-[2.625rem] w-[2.625rem] text-[0.9375rem]'
   const ringClass =
     ring === 'gold'

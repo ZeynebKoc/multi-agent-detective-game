@@ -87,7 +87,7 @@ export default function InterrogationScreen({ caseFile }: { caseFile: CaseFile }
           <AccusationBlock people={caseFile.people} timeUp={timeUp} />
         </aside>
 
-        <main className="board-area min-w-0 p-4 sm:p-8 lg:min-h-0 lg:overflow-y-auto">
+        <main className="board-area desk relative min-w-0 p-4 sm:p-8 lg:min-h-0 lg:overflow-y-auto">
           <PeopleBoard
             people={caseFile.people}
             activeId={activeId}
