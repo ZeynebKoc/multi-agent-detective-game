@@ -41,7 +41,7 @@ export default function CaseFileView(props: Props) {
   const last = PAGES.length - 1
 
   return (
-    <main className="mx-auto flex max-w-2xl flex-col gap-4 p-6">
+    <div className="flex flex-col gap-4">
       <header className="flex items-center justify-between gap-4">
         <h1 className="text-2xl">Vaka Dosyası</h1>
         {props.mode === 'read' && (
@@ -126,6 +126,6 @@ export default function CaseFileView(props: Props) {
           </button>
         </div>
       )}
-    </main>
+    </div>
   )
 }

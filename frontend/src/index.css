@@ -3,3 +3,45 @@
 :root {
   color-scheme: light;
 }
+
+/* People board: phone list; from sm a 2-column grid of equal squares sized from the board area. */
+@layer components {
+  .board-area {
+    container-type: inline-size;
+  }
+
+  .people-board {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  @media (width >= 40rem) {
+    .people-board {
+      --gap: 2rem;
+      --card: min(16.25rem, calc((100cqw - var(--gap)) / 2));
+      display: grid;
+      grid-template-columns: repeat(2, var(--card));
+      grid-auto-rows: var(--card);
+      gap: var(--gap);
+      justify-content: center;
+      align-content: safe center;
+    }
+  }
+
+  /* lg: the board area has a fixed height, so the cards also fit it vertically. */
+  @media (width >= 64rem) {
+    .board-area {
+      container-type: size;
+    }
+
+    .people-board {
+      --card: min(
+        16.25rem,
+        calc((100cqw - var(--gap)) / 2),
+        calc((100cqh - var(--gap)) / 2)
+      );
+      min-height: 100%;
+    }
+  }
+}

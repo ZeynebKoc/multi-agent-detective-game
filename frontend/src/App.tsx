@@ -3,7 +3,7 @@ import { useEffect } from 'react'
 import { currentScreen } from './game/screen'
 import { useGameStore } from './game/store'
 import CaseFileView from './screens/CaseFileView'
-import InterrogationPlaceholder from './screens/InterrogationPlaceholder'
+import InterrogationScreen from './screens/InterrogationScreen'
 import ResultPlaceholder from './screens/ResultPlaceholder'
 import StartScreen from './screens/StartScreen'
 import UnavailableScreen from './screens/UnavailableScreen'
@@ -24,9 +24,15 @@ function App() {
     case 'unavailable':
       return <UnavailableScreen />
     case 'case-file':
-      return caseFile && <CaseFileView mode="intro" caseFile={caseFile} />
+      return (
+        caseFile && (
+          <main className="mx-auto max-w-2xl p-6">
+            <CaseFileView mode="intro" caseFile={caseFile} />
+          </main>
+        )
+      )
     case 'interrogation':
-      return <InterrogationPlaceholder />
+      return caseFile && <InterrogationScreen caseFile={caseFile} />
     case 'result':
       return <ResultPlaceholder />
   }
