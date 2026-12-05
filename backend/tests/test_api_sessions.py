@@ -206,7 +206,8 @@ def test_case_file_is_exactly_the_player_section(client, scenario):
     session_id = create(client)
     body = client.get(url(session_id, "case-file")).json()
     case = scenario.case_file
-    assert set(body) == {"summary", "victim", "people", "starting_facts"}
+    assert set(body) == {"title", "summary", "victim", "people", "starting_facts"}
+    assert body["title"] == scenario.title
     assert body["summary"] == case.summary
     assert body["victim"] == {
         "name": case.victim.name,

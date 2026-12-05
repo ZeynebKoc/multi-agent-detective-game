@@ -119,6 +119,10 @@ class GameSession:
         return self._scenario.id
 
     @property
+    def scenario_title(self) -> str:
+        return self._scenario.title
+
+    @property
     def case_file(self) -> CaseFile:
         """The only part of the scenario that may be shown to the player."""
         return self._scenario.case_file

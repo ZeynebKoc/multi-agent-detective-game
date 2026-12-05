@@ -34,6 +34,7 @@ export interface PersonCard {
 }
 
 export interface CaseFile {
+  title: string
   summary: string
   victim: VictimCard
   people: PersonCard[]

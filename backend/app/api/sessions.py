@@ -95,6 +95,7 @@ class PersonCardOut(BaseModel):
 
 
 class CaseFileResponse(BaseModel):
+    title: str
     summary: str
     victim: VictimCardOut
     people: list[PersonCardOut]
@@ -214,6 +215,7 @@ def get_case_file(session_id: str, store: StoreDep) -> CaseFileResponse:
     with _open_game(store, session_id) as game:
         case = game.case_file
         return CaseFileResponse(
+            title=game.scenario_title,
             summary=case.summary,
             victim=VictimCardOut(
                 name=case.victim.name,
