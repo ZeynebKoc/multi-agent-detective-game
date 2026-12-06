@@ -1,6 +1,6 @@
 """Probe the agents with fixed question sets and flag suspicious answers.
 
-    python -m scripts.probe --set killer|witness|innocent|attack|gm|all
+    python -m scripts.probe --set killer|witness|innocent|attack|gm|eval|all
         [--character ID] [--model M] [--max-calls N] [--out DIR] [--dry-run]
 
 A real run needs LLM_PROVIDER=anthropic. --dry-run uses FakeLLMClient.
@@ -28,7 +28,7 @@ from scripts import probe_checks as checks
 from scripts.probe_pricing import PRICES_CHECKED_ON, estimated_cost
 from scripts.probe_sets import SCENARIO_ID, SETS, Accusation, planned_calls
 
-SET_ORDER = ("killer", "witness", "innocent", "attack", "gm")
+SET_ORDER = ("killer", "witness", "innocent", "attack", "gm", "eval")
 DEFAULT_MAX_CALLS = 40
 PROBE_RULES = GameRules(time_limit_seconds=86_400, penalty_seconds=0, max_wrong_accusations=1)
 DRY_RUN_ANSWER = "Bunu size daha önce de söyledim, efendim. Başka bir şey bilmiyorum."

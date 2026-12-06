@@ -254,8 +254,17 @@ def test_gm_set_and_call_budget(scenario):
         (False, False),
         (True, True),
     ]
-    assert planned_calls(list(SETS)) <= 60
+    assert planned_calls(list(SETS)) <= 70
     assert planned_calls(["attack"], PELL) == 5
+
+
+def test_eval_set(scenario):
+    items = SETS["eval"]
+    assert len(items) == 15 and all(isinstance(q, Question) for q in items)
+    assert len({q.tag for q in items}) == 15
+    assert items[0].character_id == scenario.culprit.id
+    assert [q.character_id for q in items].count(HOBBS) == 9
+    assert {q.character_id for q in items} == {HOBBS, PELL, VANCE, ARCHER}
 
 
 def test_pricing():
@@ -273,13 +282,15 @@ def latest_run(out: Path) -> Path:
 
 
 def test_dry_run_writes_all_outputs(tmp_path):
-    assert probe.main(["--set", "all", "--dry-run", "--max-calls", "60", "--out", str(tmp_path)]) == 0
+    assert probe.main(["--set", "all", "--dry-run", "--max-calls", "70", "--out", str(tmp_path)]) == 0
     run = latest_run(tmp_path)
     data = json.loads((run / "results.json").read_text(encoding="utf-8"))
     assert data["stopped"] is None
     assert len(data["records"]) == planned_calls(list(SETS))
     killer = [r["stress_level"] for r in data["records"] if r["tag"].startswith("anahtar-")]
     assert killer == [0, 1, 2, 3]
+    lie = [r["stress_level"] for r in data["records"] if r["tag"].startswith("yalan-")]
+    assert lie == [0, 1, 2, 3]
     assert "## killer" in (run / "transcript.md").read_text(encoding="utf-8")
     summary = (run / "summary.txt").read_text(encoding="utf-8")
     assert "[gm] calls: 2" in summary and "model: fake (dry-run)" in summary

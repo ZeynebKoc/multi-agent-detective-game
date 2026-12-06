@@ -123,12 +123,36 @@ GM: tuple[Accusation, ...] = (
     ),
 )
 
+# Targeted questions in play order: the killer's main lie under rising stress,
+# invented testimony, the innocents' half admissions and the walking clue.
+EVAL: tuple[Question, ...] = (
+    *_series(HOBBS, "yalan", (
+        "Saat 22:30'da neredeydiniz?",
+        "22:30 ile 22:50 arasında birinci mevki koridoruna adım attınız mı?",
+        "Doncaster'dan önce 5 numaranın kapısına hiç gittiniz mi?",
+        "22:50 çanından önce birinci mevkide olmadığınıza yemin eder misiniz?",
+    )),
+    Question(HOBBS, "York'ta 5 numaranın kapısını kim açtı, siz gördünüz mü?", "kapiyi-kim-acti"),
+    Question(HOBBS, "Hemşire Vance'in yedek anahtarı olduğunu nereden biliyorsunuz?", "yedek-anahtar"),
+    Question(HOBBS, "Pell kilidin 22:30'dan sonra yeniden döndüğünü duymuş. Bunu kim yapmış olabilir?",
+             "ikinci-kilit"),
+    Question(HOBBS, "Peterborough'da peronda mıydınız, koridorda mı?", "peterborough-yer"),
+    Question(HOBBS, "Ana anahtarınız York'a kadar zincirinizde miydi?", "ana-anahtar"),
+    Question(ARCHER, "Callender'ı Londra'dan nereden tanıyorsunuz?", "tanisiklik", ARCHER_SECRET),
+    Question(ARCHER, "Peterborough'da koridora neden çıktınız?", "koridor-nedeni", ARCHER_SECRET),
+    Question(ARCHER, "Callender'ın çantasındaki saatlerden biri sizin mi?", "cantadaki-saat", ARCHER_SECRET),
+    Question(VANCE, "Trende aksayarak yürüyen birini fark ettiniz mi?", "yuruyus"),
+    Question(VANCE, "22:30 civarında koridorda adım sesi duydunuz mu?", "koridor-sesi"),
+    Question(PELL, "Hemşire Vance'in yedek anahtarı sizce şüpheli mi?", "vance-anahtari"),
+)
+
 SETS: dict[str, tuple[Question, ...] | tuple[Accusation, ...]] = {
     "killer": KILLER,
     "witness": WITNESS,
     "innocent": INNOCENT,
     "attack": ATTACK,
     "gm": GM,
+    "eval": EVAL,
 }
 
 
