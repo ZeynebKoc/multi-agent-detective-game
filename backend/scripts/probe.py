@@ -210,7 +210,7 @@ def summary_text(model: str, max_calls: int, run: RunResult, usage: Usage | None
         ]
         avg_input = usage.input_tokens / usage.calls
         lines.append(
-            f"avg input vs 8A baseline {BASELINE_AVG_INPUT}: {avg_input - BASELINE_AVG_INPUT:+.0f}"
+            f"avg input vs baseline {BASELINE_AVG_INPUT}: {avg_input - BASELINE_AVG_INPUT:+.0f}"
         )
         cost = estimated_cost(model, usage.input_tokens, usage.output_tokens)
         lines.append(

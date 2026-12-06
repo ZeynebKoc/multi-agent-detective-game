@@ -290,7 +290,7 @@ def test_dry_run_writes_all_outputs(tmp_path):
 def test_summary_compares_input_tokens_with_the_baseline():
     usage = Usage(calls=2, input_tokens=2 * (probe.BASELINE_AVG_INPUT + 100), output_tokens=300)
     text = probe.summary_text("claude-haiku-5-5", 60, probe.RunResult(), usage)
-    assert f"avg input vs 8A baseline {probe.BASELINE_AVG_INPUT}: +100" in text
+    assert f"avg input vs baseline {probe.BASELINE_AVG_INPUT}: +100" in text
 
 
 def test_call_limit_stops_the_run(tmp_path):
