@@ -3,7 +3,6 @@
 Every response has an explicit model, so nothing beyond the listed fields can
 reach the client. Before the game ends no response names the killer or carries
 hidden scenario text; errors use fixed codes and never echo scenario data.
-The developer panel (Step 10) is not part of this router.
 """
 
 from __future__ import annotations
@@ -15,6 +14,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
+from app.agents.gm_prompt import MAX_REASONING_CHARS
 from app.deps import get_llm_client, get_session_store
 from app.game.session import (
     GameOverError,
@@ -22,6 +22,7 @@ from app.game.session import (
     GameStateError,
     GameStatus,
     NoHintsLeftError,
+    NotStartedError,
     TimeUpError,
 )
 from app.game.store import ScenarioNotFoundError, SessionNotFoundError, SessionStore
@@ -29,7 +30,6 @@ from app.llm.base import LLMClient, LLMError
 from app.scenario.models import SLUG_PATTERN
 
 MAX_QUESTION_CHARS = 1000
-MAX_REASONING_CHARS = 4000
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
 
@@ -43,6 +43,7 @@ ReasoningIn = Annotated[
 ]
 
 _STATE_ERRORS: dict[type[GameStateError], str] = {
+    NotStartedError: "not_started",
     GameOverError: "game_over",
     TimeUpError: "time_up",
     NoHintsLeftError: "no_hints_left",
@@ -68,6 +69,7 @@ class CreateSessionResponse(BaseModel):
 
 
 class SessionStateResponse(BaseModel):
+    started: bool
     status: GameStatus
     remaining_seconds: int
     wrong_accusations: int
@@ -75,6 +77,8 @@ class SessionStateResponse(BaseModel):
     hints_remaining: int
     # Only the hints already given, in the order they were given.
     hints: list[str]
+    penalty_seconds: int
+    max_wrong_accusations: int
 
 
 class VictimCardOut(BaseModel):
@@ -92,6 +96,7 @@ class PersonCardOut(BaseModel):
 
 
 class CaseFileResponse(BaseModel):
+    title: str
     summary: str
     victim: VictimCardOut
     people: list[PersonCardOut]
@@ -152,6 +157,20 @@ def _character_not_found() -> HTTPException:
     return _error(status.HTTP_404_NOT_FOUND, "character_not_found")
 
 
+def _state_response(game: GameSession) -> SessionStateResponse:
+    return SessionStateResponse(
+        started=game.started,
+        status=game.status,
+        remaining_seconds=game.remaining_seconds,
+        wrong_accusations=game.wrong_accusations,
+        hints_used=game.hints_used,
+        hints_remaining=game.hints_remaining,
+        hints=list(game.given_hints),
+        penalty_seconds=game.rules.penalty_seconds,
+        max_wrong_accusations=game.rules.max_wrong_accusations,
+    )
+
+
 StoreDep = Annotated[SessionStore, Depends(get_session_store)]
 
 
@@ -184,14 +203,14 @@ def create_session(
 @router.get("/{session_id}", response_model=SessionStateResponse)
 def get_session(session_id: str, store: StoreDep) -> SessionStateResponse:
     with _open_game(store, session_id) as game:
-        return SessionStateResponse(
-            status=game.status,
-            remaining_seconds=game.remaining_seconds,
-            wrong_accusations=game.wrong_accusations,
-            hints_used=game.hints_used,
-            hints_remaining=game.hints_remaining,
-            hints=list(game.given_hints),
-        )
+        return _state_response(game)
+
+
+@router.post("/{session_id}/start", response_model=SessionStateResponse)
+def start(session_id: str, store: StoreDep) -> SessionStateResponse:
+    with _open_game(store, session_id) as game:
+        game.start()
+        return _state_response(game)
 
 
 @router.get("/{session_id}/case-file", response_model=CaseFileResponse)
@@ -199,6 +218,7 @@ def get_case_file(session_id: str, store: StoreDep) -> CaseFileResponse:
     with _open_game(store, session_id) as game:
         case = game.case_file
         return CaseFileResponse(
+            title=game.scenario_title,
             summary=case.summary,
             victim=VictimCardOut(
                 name=case.victim.name,
@@ -226,7 +246,7 @@ def ask(session_id: str, body: AskRequest, store: StoreDep) -> AskResponse:
             exchange = game.ask(body.character_id, body.question)
         except KeyError:
             raise _character_not_found() from None
-        # Role and stress level stay on the server (debug panel: Step 10).
+        # Role and stress level stay on the server.
         return AskResponse(answer=exchange.answer, remaining_seconds=game.remaining_seconds)
 
 

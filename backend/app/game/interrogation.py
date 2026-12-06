@@ -1,7 +1,7 @@
 """One interrogation session: topics -> stress level -> agent -> counters -> log.
 
-Thin on purpose: time limits, hints and penalties come in Step 7, and there is
-no HTTP endpoint yet. The session owns the character agents created by the
+Thin on purpose: time limits, hints and penalties live in GameSession, which
+wraps this class. The session owns the character agents created by the
 Game Master, one stress tracker and one conversation log.
 """
 

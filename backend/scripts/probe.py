@@ -112,6 +112,7 @@ def run_sets(scenario, llm: LimitedLLM, set_names, character_id, log_dir: Path) 
                     })  # fmt: skip
                 continue
             game = GameSession(f"probe-{name}", scenario, llm, PROBE_RULES, log_dir)
+            game.start()
             for item in items:
                 if isinstance(item, Accusation):
                     continue

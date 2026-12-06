@@ -14,6 +14,7 @@ from app.game.session import (
     GameSession,
     GameStatus,
     NoHintsLeftError,
+    NotStartedError,
     TimeUpError,
 )
 from app.llm.fake import FakeLLMClient
@@ -55,13 +56,21 @@ def llm() -> FakeLLMClient:
 
 
 @pytest.fixture
-def game(scenario, llm, clock, tmp_path) -> GameSession:
+def unstarted(scenario, llm, clock, tmp_path) -> GameSession:
     return GameSession("game-1", scenario, llm, RULES, tmp_path, clock=clock)
+
+
+@pytest.fixture
+def game(unstarted) -> GameSession:
+    unstarted.start()
+    return unstarted
 
 
 def make_game(scenario, tmp_path, clock, *, llm=None, rules=RULES):
     llm = llm or FakeLLMClient()
-    return GameSession("game-2", scenario, llm, rules, tmp_path, clock=clock), llm
+    game = GameSession("game-2", scenario, llm, rules, tmp_path, clock=clock)
+    game.start()
+    return game, llm
 
 
 # ---- rules ------------------------------------------------------------------
@@ -89,6 +98,7 @@ def test_invalid_rules_rejected(args):
 def test_initial_state(game, scenario):
     assert game.session_id == "game-1"
     assert game.scenario_id == scenario.id
+    assert game.started
     assert game.status is GameStatus.ACTIVE
     assert game.remaining_seconds == 600
     assert game.wrong_accusations == 0
@@ -96,6 +106,35 @@ def test_initial_state(game, scenario):
     assert game.given_hints == ()
     assert game.case_file == scenario.case_file
     assert not game.is_time_up
+
+
+def test_unstarted_game_refuses_actions(unstarted, llm):
+    assert not unstarted.started
+    with pytest.raises(NotStartedError):
+        unstarted.ask(CULPRIT, QUESTION)
+    with pytest.raises(NotStartedError):
+        unstarted.request_hint()
+    with pytest.raises(NotStartedError):
+        unstarted.accuse(CULPRIT, "Gerekçe.")
+    assert llm.calls == []
+    assert unstarted.hints_used == 0
+    assert not unstarted.log_path.exists()
+    assert unstarted.status is GameStatus.ACTIVE
+
+
+def test_time_does_not_run_before_start(unstarted, clock):
+    clock.advance(1000)
+    assert unstarted.remaining_seconds == 600
+    assert not unstarted.is_time_up
+    unstarted.start()
+    clock.advance(10)
+    assert unstarted.remaining_seconds == 590
+
+
+def test_start_is_idempotent(game, clock):
+    clock.advance(50)
+    game.start()
+    assert game.remaining_seconds == 550
 
 
 def test_remaining_time_follows_the_server_clock(game, clock):

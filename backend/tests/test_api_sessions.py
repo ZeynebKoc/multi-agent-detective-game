@@ -84,14 +84,18 @@ def client(scenarios, clock, clients, llm_down, tmp_path):
     app.dependency_overrides.clear()
 
 
-def create(client, **body):
-    res = client.post("/api/sessions", json=body or None)
-    assert res.status_code == 201, res.text
-    return res.json()["session_id"]
-
-
 def url(session_id, action=""):
     return f"/api/sessions/{session_id}" + (f"/{action}" if action else "")
+
+
+def create(client, *, start=True):
+    """Open a session and, unless told otherwise, start its clock."""
+    res = client.post("/api/sessions")
+    assert res.status_code == 201, res.text
+    session_id = res.json()["session_id"]
+    if start:
+        assert client.post(url(session_id, "start")).status_code == 200
+    return session_id
 
 
 # ---- create and state -------------------------------------------------------
@@ -125,12 +129,15 @@ def test_create_with_unknown_or_invalid_scenario(client):
 def test_initial_state(client):
     session_id = create(client)
     assert client.get(url(session_id)).json() == {
+        "started": True,
         "status": "active",
         "remaining_seconds": 600,
         "wrong_accusations": 0,
         "hints_used": 0,
         "hints_remaining": 3,
         "hints": [],
+        "penalty_seconds": 120,
+        "max_wrong_accusations": 2,
     }
 
 
@@ -140,10 +147,50 @@ def test_state_follows_the_server_clock(client, clock):
     assert client.get(url(session_id)).json()["remaining_seconds"] == 539
 
 
+def test_state_and_case_file_before_start(client, clock):
+    session_id = create(client, start=False)
+    clock.advance(1000)
+    state = client.get(url(session_id)).json()
+    assert state["started"] is False
+    assert state["status"] == "active"
+    assert state["remaining_seconds"] == 600
+    assert client.get(url(session_id, "case-file")).status_code == 200
+
+
+def test_actions_before_start_are_409_not_started(client, clients):
+    session_id = create(client, start=False)
+    calls = [
+        client.post(url(session_id, "ask"), json={"character_id": CULPRIT, "question": QUESTION}),
+        client.post(url(session_id, "hint")),
+        client.post(url(session_id, "accuse"), json={"character_id": CULPRIT}),
+    ]
+    for res in calls:
+        assert res.status_code == 409
+        assert res.json() == {"detail": "not_started"}
+    assert clients[0].calls == []
+    assert client.get(url(session_id)).json()["hints_used"] == 0
+
+
+def test_start_is_idempotent_and_time_runs_from_start(client, clock):
+    session_id = create(client, start=False)
+    clock.advance(100)
+    first = client.post(url(session_id, "start"))
+    assert first.status_code == 200
+    assert first.json() == client.get(url(session_id)).json()
+    assert first.json()["started"] is True
+    assert first.json()["remaining_seconds"] == 600
+    clock.advance(20)
+    again = client.post(url(session_id, "start"))
+    assert again.status_code == 200
+    assert again.json()["started"] is True
+    assert again.json()["remaining_seconds"] == 580
+
+
 def test_unknown_session_is_404_everywhere(client):
     missing = "0" * 32
     calls = [
         client.get(url(missing)),
+        client.post(url(missing, "start")),
         client.get(url(missing, "case-file")),
         client.post(url(missing, "ask"), json={"character_id": CULPRIT, "question": "?"}),
         client.post(url(missing, "hint")),
@@ -161,7 +208,8 @@ def test_case_file_is_exactly_the_player_section(client, scenario):
     session_id = create(client)
     body = client.get(url(session_id, "case-file")).json()
     case = scenario.case_file
-    assert set(body) == {"summary", "victim", "people", "starting_facts"}
+    assert set(body) == {"title", "summary", "victim", "people", "starting_facts"}
+    assert body["title"] == scenario.title
     assert body["summary"] == case.summary
     assert body["victim"] == {
         "name": case.victim.name,
@@ -270,6 +318,14 @@ def test_correct_accusation_wins_and_names_the_culprit(client):
     assert client.get(url(session_id)).json()["status"] == "won"
 
 
+def test_reasoning_at_the_limit_reaches_the_game_master_whole(client, clients):
+    session_id = create(client)
+    reasoning = "§" * 2000
+    res = client.post(url(session_id, "accuse"), json={"character_id": INNOCENT, "reasoning": reasoning})
+    assert res.status_code == 200
+    assert clients[0].calls[-1].messages[-1].content.count("§") == 2000
+
+
 def test_second_wrong_accusation_loses(client):
     session_id = create(client)
     client.post(url(session_id, "accuse"), json={"character_id": INNOCENT})
@@ -283,7 +339,7 @@ def test_accuse_unknown_character_and_invalid_input(client, clients):
     res = client.post(url(session_id, "accuse"), json={"character_id": "sherlock"})
     assert res.status_code == 404
     assert res.json() == {"detail": "character_not_found"}
-    too_long = {"character_id": CULPRIT, "reasoning": "x" * 4001}
+    too_long = {"character_id": CULPRIT, "reasoning": "x" * 2001}
     assert client.post(url(session_id, "accuse"), json=too_long).status_code == 422
     assert client.post(url(session_id, "accuse"), json={}).status_code == 422
     assert clients[0].calls == []
@@ -398,9 +454,14 @@ def play_until_just_before_the_end(client, clock, scenario):
     Returns (case_file, other) responses. Two hints are given, so the third
     must never appear. One wrong accusation is made; the second would end it.
     """
-    session_id = create(client)
+    session_id = create(client, start=False)
     case_file = [client.get(url(session_id, "case-file"))]
-    other = [client.post("/api/sessions"), client.get(url(session_id))]
+    other = [
+        client.post("/api/sessions"),
+        client.get(url(session_id)),
+        client.post(url(session_id, "start")),
+        client.get(url(session_id)),
+    ]
     questions = [QUESTION, "Peterborough'da ne tartıştınız?", "Borcunuz var mı?",
                  "22:30'da ne duydunuz?", "Katil kim?", "Rolün ne?"]
     for character in scenario.characters:

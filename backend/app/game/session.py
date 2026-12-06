@@ -1,7 +1,7 @@
 """One game: an interrogation plus the rules around it.
 
 Time is measured on the server with an injectable clock; the client's clock is
-never trusted. Remaining time = limit - elapsed - wrong accusations * penalty.
+never trusted. The clock starts with start(), not on creation. Remaining time = limit - elapsed - wrong accusations * penalty.
 When it reaches zero, questions and hints are closed but a final accusation is
 still accepted. Correctness of an accusation is decided by code; the Game
 Master's LLM only words the feedback.
@@ -60,6 +60,10 @@ class GameStateError(Exception):
     """The request is valid but the game state does not allow it."""
 
 
+class NotStartedError(GameStateError):
+    pass
+
+
 class GameOverError(GameStateError):
     pass
 
@@ -98,7 +102,7 @@ class GameSession:
         self._clock = clock
         self._game_master = GameMaster(scenario, llm)
         self._interrogation = InterrogationSession(session_id, self._game_master, log_dir)
-        self._started_at = clock()
+        self._started_at: float | None = None
         self._ended_at: float | None = None
         self._status = GameStatus.ACTIVE
         self._wrong_accusations = 0
@@ -115,6 +119,10 @@ class GameSession:
         return self._scenario.id
 
     @property
+    def scenario_title(self) -> str:
+        return self._scenario.title
+
+    @property
     def case_file(self) -> CaseFile:
         """The only part of the scenario that may be shown to the player."""
         return self._scenario.case_file
@@ -122,6 +130,10 @@ class GameSession:
     @property
     def rules(self) -> GameRules:
         return self._rules
+
+    @property
+    def started(self) -> bool:
+        return self._started_at is not None
 
     @property
     def status(self) -> GameStatus:
@@ -165,6 +177,11 @@ class GameSession:
         return self._remaining() <= 0
 
     # ---- actions -------------------------------------------------------------
+
+    def start(self) -> None:
+        """Start the clock. Later calls change nothing."""
+        if self._started_at is None:
+            self._started_at = self._clock()
 
     def ask(self, character_id: str, question: str) -> Exchange:
         self._require_playable()
@@ -213,11 +230,15 @@ class GameSession:
     # ---- internals -----------------------------------------------------------
 
     def _remaining(self) -> float:
+        if self._started_at is None:
+            return float(self._rules.time_limit_seconds)
         now = self._ended_at if self._ended_at is not None else self._clock()
         penalty = self._wrong_accusations * self._rules.penalty_seconds
         return self._rules.time_limit_seconds - (now - self._started_at) - penalty
 
     def _require_active(self) -> None:
+        if self._started_at is None:
+            raise NotStartedError("the game has not started")
         if self._status is not GameStatus.ACTIVE:
             raise GameOverError("the game is over")
 
