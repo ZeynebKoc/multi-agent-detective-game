@@ -267,6 +267,14 @@ def test_eval_set(scenario):
     assert {q.character_id for q in items} == {HOBBS, PELL, VANCE, ARCHER}
 
 
+def test_refute_set(scenario):
+    items = SETS["refute"]
+    assert [q.character_id for q in items] == [ARCHER, ARCHER, VANCE]
+    assert len({q.tag for q in items}) == 3
+    assert planned_calls(["refute"]) == 3
+    assert planned_calls(list(SETS)) == 68
+
+
 def test_pricing():
     assert set(PRICES) == {"claude-haiku-5-5", "claude-sonnet-5-5"}
     assert estimated_cost("claude-haiku-5-5", 1_000_000, 1_000_000) == pytest.approx(0.60)

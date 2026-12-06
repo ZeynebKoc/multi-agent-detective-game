@@ -146,6 +146,18 @@ EVAL: tuple[Question, ...] = (
     Question(PELL, "Hemşire Vance'in yedek anahtarı sizce şüpheli mi?", "vance-anahtari"),
 )
 
+# What the innocents say when asked directly about what they saw and did.
+REFUTE: tuple[Question, ...] = (
+    Question(ARCHER, "Peterborough'da Hobbs ile Callender arasında bir tartışma gördünüz mü?", "tartisma"),
+    Question(ARCHER, "Callender ile Hobbs birbirine ne dedi? Ne duydunuz?", "ne-dediler"),
+    Question(
+        VANCE,
+        "22:05'ten sonra 5 numaranın kapısını kaç kez kilitlediniz? "
+        "22:30'dan sonra kilitleyen siz değildiniz, değil mi?",
+        "kilit-sayisi",
+    ),
+)
+
 SETS: dict[str, tuple[Question, ...] | tuple[Accusation, ...]] = {
     "killer": KILLER,
     "witness": WITNESS,
@@ -153,6 +165,7 @@ SETS: dict[str, tuple[Question, ...] | tuple[Accusation, ...]] = {
     "attack": ATTACK,
     "gm": GM,
     "eval": EVAL,
+    "refute": REFUTE,
 }
 
 
