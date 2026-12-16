@@ -10,7 +10,7 @@ export default function StartScreen() {
   return (
     <div className="desk min-h-dvh p-4 sm:p-6">
       <main className="paper mx-auto flex max-w-xl flex-col gap-4 p-6">
-        <h1 className="font-display text-[1.875rem] font-bold italic">Dedektif Oyunu</h1>
+        <h1 className="font-display text-[1.875rem] font-bold italic">Alice Quill: Gece Postası</h1>
         <p>
           Süre, soruşturmayı başlattığınızda işlemeye başlar. O zamana kadar vaka dosyasını
           dilediğiniz kadar inceleyebilirsiniz.
