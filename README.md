@@ -1,70 +1,109 @@
-# multi-agent-detective-game
-An Interactive Detective Game Powered by LLM-Based Multi-Agent Systems
+# Alice Quill: Gece Postası
 
-## Status
+A detective game in Turkish where every suspect is a separate LLM agent.
 
-Backend skeleton with an LLM client
-interface and a deterministic fake client is in place. Scenarios, agents,
-mechanics and the React frontend are added step by step.
+November 1894. A watchmaker is found dead in a locked compartment on the night mail from London to Edinburgh. You question three passengers and the conductor in your own words, compare what they tell you and name the killer before the time runs out.
+
+![Interrogation screen](docs/screenshots/interrogation.jpg)
+
+| Start screen | Case file |
+| --- | --- |
+| ![Start screen](docs/screenshots/start.jpg) | ![Case file](docs/screenshots/case-file.jpg) |
+
+![Hints](docs/screenshots/hint.jpg)
+
+<details>
+<summary>Accusation and result screens (spoilers)</summary>
+
+![Wrong accusation](docs/screenshots/wrong-accusation.jpg)
+
+![Result screen](docs/screenshots/result.jpg)
+
+</details>
+
+## How it works
+
+- Each character is an agent with its own system prompt and conversation history. It gets only its own part of the scenario and never talks to the other agents.
+- The killer lies. You find the contradictions by comparing statements from different characters.
+- The backend counts how often you press a character on the same topic and changes that character's instructions as their stress rises.
+- Code decides whether an accusation is correct. The Game Master agent only writes the feedback.
+- You have 10 minutes and three hints. A wrong accusation costs two minutes, and the second one ends the game.
 
 ## Requirements
 
 - Python 3.14
-- Node 20.19 or newer (frontend)
-- Git Bash on Windows (commands below are bash)
+- Node 20.19 or newer
+- An Anthropic API key, only for playing against the real model
 
-## Setup (backend)
+## Setup
+
+Commands are for Git Bash on Windows.
 
 ```bash
 python -m venv .venv
 source .venv/Scripts/activate        # Linux/macOS: source .venv/bin/activate
 pip install -r backend/requirements-dev.txt
-cp .env.example .env                 # defaults to LLM_PROVIDER=fake, no API key needed
-```
+cp .env.example .env
 
-## Run
-
-```bash
-cd backend
-uvicorn app.main:app --reload --port 8000
-# http://localhost:8000/api/health  and  http://localhost:8000/docs
-```
-
-## Frontend
-
-```bash
 cd frontend
 npm install
 ```
 
-Run the backend and the frontend in two terminals:
+## Running
+
+Start the backend and the frontend in two terminals:
 
 ```bash
 # terminal 1
+source .venv/Scripts/activate
 cd backend
 uvicorn app.main:app --reload --port 8000
+```
 
+```bash
 # terminal 2
 cd frontend
 npm run dev
-# http://localhost:5173  (/api requests are proxied to the backend on port 8000)
 ```
 
-## Test
+Open http://localhost:5173. API docs are at http://localhost:8000/docs.
+
+With the default `LLM_PROVIDER=fake` no API calls are made and the characters return a placeholder reply. To play against Claude, set the following in `.env` and restart the backend:
+
+```bash
+LLM_PROVIDER=anthropic
+ANTHROPIC_API_KEY=your-key
+ANTHROPIC_MODEL=claude-sonnet-5-5
+```
+
+The key is read only by the backend. Time limit, penalty and the number of allowed wrong accusations can also be changed in `.env`.
+
+## Tests
 
 ```bash
 cd backend
 python -m pytest
 ```
 
-## Layout
+The tests use the fake client, so they need no key or network access. For the frontend:
+
+```bash
+cd frontend
+npm run lint
+npm run build
+```
+
+## Project layout
 
 ```
-backend/    FastAPI app (app/), tests (tests/)
-frontend/   React app (Vite, Tailwind CSS, Zustand)
-scenarios/  Scenario files in Markdown
-data/logs/  Runtime JSONL conversation logs (git-ignored)
+backend/app/agents/    character agents, Game Master, prompts, stress
+backend/app/api/       HTTP endpoints
+backend/app/game/      sessions, game rules, conversation log
+backend/app/llm/       Claude client and fake client
+backend/app/scenario/  scenario parser
+backend/scripts/       question sets for evaluating the agents
+backend/tests/         pytest suite
+frontend/              React app (TypeScript, Vite, Tailwind CSS, Zustand)
+scenarios/             scenario files in Markdown
+data/logs/             JSONL conversation logs (git-ignored)
 ```
-
-The real Anthropic API is called only from the backend and only when
-`LLM_PROVIDER=anthropic`. Keep `ANTHROPIC_API_KEY` in `.env`; never commit it.
