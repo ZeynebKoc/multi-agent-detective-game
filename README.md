@@ -4,7 +4,9 @@ A detective game in Turkish where every suspect is a separate LLM agent.
 
 November 1894. A watchmaker is found dead in a locked compartment on the night mail from London to Edinburgh. You question three passengers and the conductor in your own words, compare what they tell you and name the killer before the time runs out.
 
-![Interrogation screen](docs/screenshots/interrogation.jpg)
+[![Interrogation screen](docs/screenshots/interrogation.jpg)](docs/gameplay.mp4)
+
+[Watch a full playthrough](docs/gameplay.mp4) (2:48, no sound, shows the solution)
 
 | Start screen | Case file |
 | --- | --- |
